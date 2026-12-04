@@ -51,6 +51,33 @@
   .ord .om{font-size:12px;color:#333;line-height:1.45;white-space:pre-wrap;
     word-break:break-word}
   .ord .ow{font-size:11px;color:var(--muted);margin-top:5px}
+  .item.hit{border-color:#0a7d3f;background:#f1faf4;box-shadow:0 0 0 2px #0a7d3f}
+  .bcmini{margin-top:6px;max-width:128px;opacity:.85}
+  .tag-btn{width:100%;height:26px;margin-top:6px;border-radius:7px;border:1px solid var(--line);
+    background:#fff;font-size:12px;font-weight:700;font-family:inherit;color:#8e8e93;padding:0}
+  .tag-btn:active{background:#f2f2f7}
+  .scan-hits{margin-bottom:9px}
+  .scan-hits .cap{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
+    color:#8e8e93;margin-bottom:5px}
+  .scan-hits .sh{height:26px;padding:0 10px;margin:0 5px 5px 0;border-radius:7px;border:none;
+    background:#0f0f0f;color:#fff;font-size:11px;font-weight:700;font-family:inherit}
+  .auxbtn{width:100%;height:34px;margin-top:8px;border-radius:9px;border:1px dashed var(--line);
+    background:#fff;font-size:12px;font-weight:600;font-family:inherit;color:#8e8e93}
+  .scanbar{display:flex;align-items:center;gap:9px;background:#f6f6f8;border:1px solid var(--line);
+    border-radius:12px;padding:8px 10px;margin-bottom:9px}
+  .scanbar.live{border-color:#0a7d3f;background:#f1faf4}
+  .scanico{font-size:17px;color:#8e8e93;line-height:1}
+  .scanbar.live .scanico{color:#0a7d3f}
+  .scanbar input{flex:1;min-width:0;border:none;background:none;font-size:14px;
+    font-family:inherit;color:var(--text);outline:none}
+  .scanbar input::placeholder{color:#a8a8ad}
+  .scanbtn{height:30px;padding:0 12px;border-radius:8px;border:none;background:#0f0f0f;
+    color:#fff;font-size:11px;font-weight:700;font-family:inherit;flex:0 0 auto}
+  .scanbtn.on{background:#0a7d3f}
+  .lblrow{display:flex;gap:6px;margin-top:6px}
+  .lblbtn{flex:1;height:28px;border-radius:7px;border:1px solid var(--line);background:#fff;
+    font-size:10.5px;font-weight:700;font-family:inherit;color:#0f0f0f;padding:0}
+  .lblbtn:active{background:#f2f2f7}
   .ordbtn{margin-top:7px;height:28px;padding:0 11px;border-radius:7px;border:none;
     background:#0f0f0f;color:#fff;font-size:11px;font-weight:600;font-family:inherit}
   .ord .ox{background:none;border:none;color:var(--muted);font-size:15px;
@@ -157,6 +184,14 @@
 
   <div id="feed" class="hidden"></div>
 
+  <!-- сканер штрихкодов: ввод приходит как быстрые нажатия клавиш -->
+  <div class="scanbar">
+    <div class="scanico">⌗</div>
+    <input id="scan" placeholder="Сканер: наведи и нажми на курок…"
+      autocomplete="off" autocorrect="off" spellcheck="false">
+    <button class="scanbtn" id="scanBtn" onclick="toggleScanner()">Вкл</button>
+  </div>
+
   <div class="sbox">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000"
       stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -171,7 +206,11 @@
     <button class="tab" data-t="arch" onclick="setTab('arch',this)">Архив <b id="tArch"></b></button>
   </div>
 
+  <div class="scan-hits" id="scanHits" style="display:none"></div>
+
   <div class="card" id="listBox"></div>
+
+  <button class="auxbtn" onclick="printAllTags()">⌗ Напечатать штрихкоды на все вещи</button>
 
   <div class="arch" id="pushHint" style="display:none">
     <b>Чтобы заказы всплывали вне вкладки</b> (на рабочем столе Windows или Mac):
@@ -187,6 +226,7 @@
 
 <div id="toast" class="ok hidden"></div>
 
+<script src="barcode.js"></script>
 <script>
 /* ═══════════ настройки ═══════════ */
 const OWNER  = 'sirazievakarina8-hash';
@@ -488,6 +528,247 @@ function playDing(){
   }catch(e){}
 }
 
+/* ═══════════════ ПЕЧАТЬ ЭТИКЕТОК ═══════════════ */
+
+/* Этикетка на одну вещь — 58×40, клеится на саму вещь */
+function printItemTag(id){
+  const i = ITEMS.find(x => x.id === +id);
+  if (!i) return;
+  openPrint(itemTagsPage([i]), 'Штрихкод ' + (i.sku || id));
+}
+
+/* Все вещи в продаже — один заход на термопринтер */
+function printAllTags(){
+  const list = ITEMS.filter(i => !SOLD[i.id]);
+  if (!list.length){ toast('Нечего печатать', true); return; }
+  if (!confirm(`Напечатать ${list.length} этикеток со штрихкодами?\n\n` +
+      'Формат 58×40 мм — по одной на каждую вещь.')) return;
+  openPrint(itemTagsPage(list), 'Штрихкоды · ' + list.length);
+}
+
+function openPrint(html, title){
+  const w = window.open('', '_blank');
+  if (!w){ toast('Браузер заблокировал окно. Разреши всплывающие.', true); return; }
+  w.document.write(html);
+  w.document.close();
+  toast(title + ' → печать');
+}
+
+/* ═══════════════ ДАННЫЕ ДЛЯ ЭТИКЕТКИ ИЗ ЗАКАЗА ═══════════════ */
+
+/* Из текста пуша вытаскиваем получателя и адрес.
+   Формат: «Получатель: Имя · +7…» и «Куда: Город, адрес» */
+function parseCustomer(msg){
+  const s = String(msg || '');
+  const out = { name:'', phone:'', city:'', address:'' };
+
+  const mName = s.match(/Получатель:\s*(.+?)\s*·\s*(\+?[\d\s()\-]{7,})/);
+  if (mName){ out.name = mName[1].trim(); out.phone = mName[2].trim(); }
+
+  const mAddr = s.match(/Куда:\s*(.+)/);
+  if (mAddr){
+    const full = mAddr[1].trim();
+    const i = full.indexOf(',');
+    if (i > 0){ out.city = full.slice(0, i).trim(); out.address = full.slice(i + 1).trim(); }
+    else out.city = full;
+  }
+  return out;
+}
+
+/* Собираем заказ для этикетки */
+function orderFor(user){
+  const o = ORDERS.find(x => x.id === user.id) || {};
+  const items = orderItems(user);
+  const c = parseCustomer(user.message);
+
+  return {
+    no: 'ВЯЗ-' + String(new Date(user.at || Date.now()).getFullYear()) + '-' +
+        String(user.id || '').slice(-4).toUpperCase(),
+    at: user.at || Date.now(),
+    total: user.total || items.reduce((s, i) => s + (i.price || 0), 0),
+    customer: c,
+    items: items.map(i => ({ sku:i.sku, title:i.title, size:i.size, price:i.price })),
+    tracking: ''
+  };
+}
+
+/* Печать этикетки заказа: service = 'cdek' | 'yandex' */
+function printOrderLabel(orderId, service){
+  const u = ORDERS.find(x => x.id === orderId);
+  if (!u){ toast('Заказ не найден', true); return; }
+
+  const ord = orderFor(u);
+  if (!ord.items.length){ toast('В заказе не распознаны артикулы', true); return; }
+
+  const miss = [];
+  if (!ord.customer.name)    miss.push('имя');
+  if (!ord.customer.phone)   miss.push('телефон');
+  if (!ord.customer.city)    miss.push('город');
+  if (!ord.customer.address) miss.push('адрес');
+  if (miss.length){
+    toast('Нет данных: ' + miss.join(', '), true);
+    return;
+  }
+
+  const page = labelPage(service, ord);
+  openPrint(page, (service === 'cdek' ? 'СДЭК' : 'Яндекс') + ' 100×150');
+}
+
+/* ═══════════════ СКАНЕР ШТРИБХКОДОВ ═══════════════ */
+/* Сканер-«пистолет» работает как клавиатура: вбивает цифры
+   и жмёт Enter. Ловим это глобально — не важно, куда смотрит курсор. */
+let SCAN_ON = false;
+let SCAN_BUF = '';
+let SCAN_T = 0;
+
+// быстро набранный код → это сканер, а не человек
+const SCAN_GAP = 60;   // мс между символами
+
+function toggleScanner(){
+  SCAN_ON = !SCAN_ON;
+  const bar = $('.scanbar'), btn = $('#scanBtn'), inp = $('#scan');
+  bar.classList.toggle('live', SCAN_ON);
+  btn.classList.toggle('on', SCAN_ON);
+  btn.textContent = SCAN_ON ? 'Вкл ✓' : 'Вкл';
+  if (SCAN_ON){
+    inp.value = '';
+    inp.focus();
+    toast('Сканер включён — веди курок');
+  }
+}
+
+/* Приводим код к артикулу: сканер может выдать VYAZ-005 или ВЯЗ-005 */
+function codeToSku(raw){
+  const s = String(raw || '').trim().toUpperCase();
+  if (!s) return '';
+  if (/ВЯЗ/i.test(s)) return s.replace(/\s/g, '-');
+  return barcodeToSku(s);          // VYAZ-005 → ВЯЗ-005
+}
+
+/* Найти вещь по коду: сначала точное совпадение артикула, потом id */
+function findByCode(raw){
+  const sku = codeToSku(raw);
+  if (!sku) return null;
+
+  let it = ITEMS.find(i => String(i.sku || '').toUpperCase() === sku);
+  if (it) return it;
+
+  // сканер мог прочитать только цифры: 012 или VYAZ-012 → ВЯЗ-012.
+  // Ведём нули с обеих сторон: «012» должно найти «12» и наоборот.
+  const digits = s => String(s || '').replace(/\D/g, '').replace(/^0+/, '');
+  const num = digits(sku);
+  if (num){
+    it = ITEMS.find(i => digits(i.sku) === num);
+    if (it) return it;
+  }
+  return null;
+}
+
+let SCAN_HITS = [];
+
+function onScan(raw){
+  const code = String(raw || '').trim();
+  if (!code) return;
+
+  const it = findByCode(code);
+  if (!it){
+    toast('Не найдено: ' + code, true);
+    beep(320, 0.12);              // низкий тон — не распознано
+    return;
+  }
+
+  beep(880, 0.07);                // высокий тон — найдено
+  SCAN_HITS.unshift(it.id);
+  SCAN_HITS = SCAN_HITS.slice(0, 30);
+  renderScanHits();
+  focusItem(it.id);
+  toast(it.sku + ' · ' + it.title.slice(0, 34));
+}
+
+/* Подсветить найденную вещь в списке и прокрутить к ней */
+function focusItem(id){
+  $('#q').value = '';
+  $('#qx').style.display = 'none';
+  TAB = 'all';
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  const t = document.querySelector('.tab[data-t="all"]');
+  if (t) t.classList.add('on');
+  render();
+
+  setTimeout(() => {
+    const el = document.querySelector(`.item[data-id="${id}"]`);
+    if (!el) return;
+    el.classList.add('hit');
+    el.scrollIntoView({ block:'center', behavior:'smooth' });
+    setTimeout(() => el.classList.remove('hit'), 2200);
+  }, 60);
+}
+
+function renderScanHits(){
+  const box = $('#scanHits');
+  if (!box) return;
+  if (!SCAN_HITS.length){ box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.innerHTML = '<div class="cap">Отсканировано сейчас</div>' +
+    SCAN_HITS.map(id => {
+      const i = ITEMS.find(x => x.id === id);
+      if (!i) return '';
+      return `<button class="sh" onclick="focusItem(${id})">${i.sku}</button>`;
+    }).join('');
+}
+
+/* Короткий звук подтверждения — слышно, не глядя на экран */
+let BEEP_CTX = null;
+function beep(freq, dur){
+  try{
+    BEEP_CTX = BEEP_CTX || new (window.AudioContext || window.webkitAudioContext)();
+    const o = BEEP_CTX.createOscillator(), g = BEEP_CTX.createGain();
+    o.type = 'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.07, BEEP_CTX.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, BEEP_CTX.currentTime + dur);
+    o.connect(g); g.connect(BEEP_CTX.destination);
+    o.start(); o.stop(BEEP_CTX.currentTime + dur);
+  }catch(e){}
+}
+
+/* Глобальный перехват: сканер печатает быстро и заканчивает Enter */
+document.addEventListener('keydown', e => {
+  const inScan = e.target && e.target.id === 'scan';
+
+  // в поле сканера — обычный ввод
+  if (inScan){
+    if (e.key === 'Enter'){
+      e.preventDefault();
+      const v = e.target.value;
+      e.target.value = '';
+      onScan(v);
+    }
+    return;
+  }
+
+  // вне поля: ловим только если сканер включён
+  if (!SCAN_ON) return;
+
+  const now = Date.now();
+  if (now - SCAN_T > SCAN_GAP * 4) SCAN_BUF = '';   // пауза — начинаем заново
+  SCAN_T = now;
+
+  if (e.key === 'Enter'){
+    if (SCAN_BUF.length >= 3){
+      e.preventDefault();
+      const v = SCAN_BUF; SCAN_BUF = '';
+      onScan(v);
+    } else SCAN_BUF = '';
+    return;
+  }
+
+  // печатные символы
+  if (e.key.length === 1 && /[A-Za-zА-Яа-я0-9\-]/.test(e.key)){
+    SCAN_BUF += e.key;
+    if (SCAN_BUF.length > 40) SCAN_BUF = SCAN_BUF.slice(-40);
+  }
+});
+
 /* ═══════════ автоперевод заказа в архив ═══════════ */
 // Из текста заказа вытаскиваем артикулы: «• ВЯЗ-003 Худи … ×1 — 1 900 ₽»
 function parseSkus(msg){
@@ -588,6 +869,10 @@ function renderFeed(){
           <div class="ow">${when}</div>
           ${stat}
           ${!done && cnt ? `<button class="ordbtn" onclick="applyOrderById('${o.id}')">Убрать в архив</button>` : ''}
+          ${cnt ? `<div class="lblrow">
+            <button class="lblbtn" onclick="printOrderLabel('${o.id}','cdek')">⌗ СДЭК</button>
+            <button class="lblbtn" onclick="printOrderLabel('${o.id}','yandex')">⌗ Яндекс</button>
+          </div>` : ''}
         </div>
         <button class="ox" onclick="dropOrder('${o.id}')">✕</button>
       </div>`;
@@ -704,17 +989,19 @@ function render(){
 function itemRow(i, sold){
   const ph = (i.photos && i.photos[0]) || i.photo || '';
   const left = sold ? daysLeft(SOLD[i.id]) : 0;
-  return `<div class="item">
+  return `<div class="item" data-id="${i.id}">
     <div class="th">${ph ? `<img src="${ph}" alt="" onerror="this.remove()">` : ''}</div>
     <div class="inf">
       <div class="t">${i.title}</div>
       <div class="p"><span class="sku">${i.sku || ''}</span> · ${money(i.price)}${i.size ? ' · ' + i.size : ''}</div>
+      <div class="bcmini">${code128SVG(skuToBarcode(i.sku), {module:1, height:22})}</div>
       ${sold ? `<div class="tag">в архиве, ${left === 0 ? 'удаляется сегодня' : left + ' дн.'}</div>` : ''}
     </div>
     <div class="act">
       ${sold
         ? `<button class="undo-btn" onclick="undo(${i.id})">Вернуть</button>`
         : `<button class="sold-btn" onclick="markSold(${i.id})">Продано</button>`}
+      <button class="tag-btn" onclick="printItemTag(${i.id})" title="Этикетка со штрихкодом">⌗</button>
     </div>
   </div>`;
 }
