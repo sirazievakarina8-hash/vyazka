@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ВЯЗКА — управление</title>
+<link rel="icon" href="brand/favicon.png" type="image/png">
+<style>
+  :root{--bg:#fff;--text:#0f0f0f;--muted:#8e8e93;--line:#ececec;--chip:#f2f2f7;--red:#d92b1f}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);padding:0 14px 40px;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;max-width:560px;margin:0 auto}
+  .top{display:flex;align-items:center;gap:10px;padding:16px 0 12px}
+  .top img{width:40px;height:40px;border-radius:11px;object-fit:cover;border:1px solid var(--line)}
+  .top b{font-size:17px}
+  .top .s{font-size:12px;color:var(--muted);margin-top:1px}
+
+  .card{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+  input[type=password],input[type=text]{width:100%;height:42px;border:1px solid var(--line);
+    border-radius:11px;padding:0 12px;font-size:15px;font-family:inherit;outline:none}
+  input:focus{border-color:#0f0f0f}
+
+  button{font-family:inherit;font-size:15px;font-weight:600;border:none;border-radius:11px;
+    height:44px;padding:0 18px;cursor:pointer}
+  .primary{background:#0f0f0f;color:#fff;width:100%}
+  .primary:disabled{background:#c9c9ce}
+  .ghost{background:var(--chip);color:var(--text)}
+
+  .item{display:flex;gap:11px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:none}
+  .th{position:relative;width:56px;height:72px;border-radius:9px;overflow:hidden;flex:0 0 auto;
+    background:linear-gradient(135deg,#f4f4f4,#e9e9e9)}
+  .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .inf{flex:1;min-width:0}
+  .inf .t{font-size:13px;font-weight:600;line-height:1.25;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .inf .p{font-size:12px;color:var(--muted);margin-top:2px}
+  .inf .tag{font-size:11px;font-weight:700;color:var(--red);margin-top:3px}
+  .act{flex:0 0 auto}
+  .act button{height:34px;font-size:13px;padding:0 13px;border-radius:9px}
+  .sold-btn{background:#0f0f0f;color:#fff}
+  .undo-btn{background:var(--chip);color:var(--text)}
+
+  .note{font-size:12px;color:var(--muted);line-height:1.55;margin-top:10px}
+  .err{color:var(--red);font-size:13px;margin-top:8px;line-height:1.4}
+  .ok{color:#0a7d3f;font-size:13px;margin-top:8px}
+  .hidden{display:none}
+
+  .arch{background:#fafafa;border:1px solid var(--line);border-radius:11px;padding:10px 12px;
+    margin-top:10px;font-size:12px;color:var(--muted);line-height:1.5}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <img src="brand/logo.jpg" alt="">
+  <div>
+    <b>Управление</b>
+    <div class="s">отметка о продаже</div>
+  </div>
+</div>
+
+<!-- ── вход ── -->
+<div class="card" id="loginBox">
+  <div style="font-size:14px;font-weight:600;margin-bottom:4px">Ключ доступа</div>
+  <div class="note" style="margin-top:0;margin-bottom:10px">
+    Вставь токен GitHub один раз — он сохранится только на этом телефоне
+    и больше спрашиваться не будет.
+  </div>
+  <input type="password" id="token" placeholder="github_pat_…" autocomplete="off">
+  <button class="primary" style="margin-top:10px" onclick="saveToken()">Сохранить</button>
+  <div id="loginErr" class="err"></div>
+  <div class="note">
+    Где взять: GitHub → Settings → Developer settings → Personal access tokens.
+    Нужен доступ <b>Contents: Read and write</b> к репозиторию витрины.
+  </div>
+</div>
+
+<!-- ── список ── -->
+<div id="main" class="hidden">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+    <div style="font-size:13px;color:var(--muted)">
+      В продаже: <b id="cntActive" style="color:var(--text)">—</b> ·
+      В архиве: <b id="cntArch" style="color:var(--text)">—</b>
+    </div>
+    <button class="ghost" style="margin-left:auto;height:32px;font-size:12px"
+      onclick="logout()">Выйти</button>
+  </div>
+
+  <div class="card" id="listBox"></div>
+
+  <div class="arch">
+    Проданная вещь 7 дней висит в архиве на сайте под плашкой «ПРОДАНО»,
+    потом исчезает насовсем. Отметку можно снять кнопкой «Вернуть».
+  </div>
+</div>
+
+<div id="toast" class="ok hidden"></div>
+
+<script>
+/* ═══════════ настройки ═══════════ */
+const OWNER  = 'sirazievakarina8-hash';
+const REPO   = 'vyazka';
+const BRANCH = 'main';
+const FILE   = 'data/sold.json';
+const TOKEN_KEY = 'vyazka_admin_token';
+
+/* ═══════════ состояние ═══════════ */
+let TOKEN = '';
+let SOLD  = {};      // id -> iso
+let ITEMS = [];
+let SHA   = null;    // для обновления файла в GitHub
+
+function $(s){ return document.querySelector(s); }
+function money(n){ return n.toLocaleString('ru-RU') + ' ₽'; }
+
+/* ═══════════ вход ═══════════ */
+function saveToken(){
+  const t = $('#token').value.trim();
+  if (!t){ $('#loginErr').textContent = 'Вставь токен'; return; }
+  TOKEN = t;
+  localStorage.setItem(TOKEN_KEY, t);
+  $('#loginErr').textContent = '';
+  boot();
+}
+
+function logout(){
+  localStorage.removeItem(TOKEN_KEY);
+  TOKEN = '';
+  $('#main').classList.add('hidden');
+  $('#loginBox').classList.remove('hidden');
+  $('#token').value = '';
+}
+
+/* ═══════════ GitHub API ═══════════ */
+async function gh(path, opts){
+  const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/${path}`, {
+    ...opts,
+    headers: {
+      'Authorization': 'Bearer ' + TOKEN,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      ...(opts && opts.headers)
+    }
+  });
+  if (!r.ok){
+    const e = await r.json().catch(() => ({}));
+    throw new Error(`${r.status}: ${e.message || 'ошибка GitHub'}`);
+  }
+  return r.json();
+}
+
+// UTF-8 → base64 без проблем с кириллицей
+function b64(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+function unb64(s){
+  const bin = atob(s.replace(/\n/g, ''));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+/* ═══════════ загрузка ═══════════ */
+async function loadState(){
+  // сам файл
+  const j = await gh(`contents/${FILE}?ref=${BRANCH}` + '&t=' + Date.now());
+  SHA = j.sha;
+  const data = JSON.parse(unb64(j.content));
+
+  SOLD = {};
+  (data.sold || []).forEach(s => { SOLD[s.id] = s.at; });
+
+  // каталог из index.html
+  const idx = await gh(`contents/index.html?ref=${BRANCH}` + '&t=' + Date.now());
+  const html = unb64(idx.content);
+  const m = html.match(/const CATALOG = (\{[\s\S]*?\});/);
+  if (!m) throw new Error('каталог не найден в index.html');
+  ITEMS = JSON.parse(m[1]).items || [];
+}
+
+/* ═══════════ сохранение ═══════════ */
+async function saveState(msg){
+  const body = {
+    sold: Object.entries(SOLD).map(([id, at]) => ({ id: +id, at })),
+    updated: new Date().toISOString()
+  };
+  await gh(`contents/${FILE}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      message: msg,
+      content: b64(JSON.stringify(body, null, 2)),
+      sha: SHA,
+      branch: BRANCH
+    })
+  });
+  // заново берём SHA — он меняется после каждой записи
+  const j = await gh(`contents/${FILE}?ref=${BRANCH}&t=` + Date.now());
+  SHA = j.sha;
+}
+
+/* ═══════════ отрисовка ═══════════ */
+function daysLeft(iso){
+  const ms = Date.now() - new Date(iso).getTime();
+  return Math.max(0, 7 - Math.floor(ms / 86400000));
+}
+
+function render(){
+  const active = ITEMS.filter(i => !SOLD[i.id]);
+  const arch   = ITEMS.filter(i => SOLD[i.id]);
+
+  $('#cntActive').textContent = active.length;
+  $('#cntArch').textContent = arch.length;
+
+  let html = '';
+
+  if (arch.length){
+    html += `<div style="font-size:11px;font-weight:700;text-transform:uppercase;
+      letter-spacing:.5px;color:var(--muted);margin-bottom:6px">В архиве</div>`;
+    html += arch.map(i => itemRow(i, true)).join('');
+  }
+
+  html += `<div style="font-size:11px;font-weight:700;text-transform:uppercase;
+    letter-spacing:.5px;color:var(--muted);margin:14px 0 6px">В продаже</div>`;
+  html += active.map(i => itemRow(i, false)).join('');
+
+  $('#listBox').innerHTML = html;
+}
+
+function itemRow(i, sold){
+  const ph = (i.photos && i.photos[0]) || i.photo || '';
+  const left = sold ? daysLeft(SOLD[i.id]) : 0;
+  return `<div class="item">
+    <div class="th">${ph ? `<img src="${ph}" alt="" onerror="this.remove()">` : ''}</div>
+    <div class="inf">
+      <div class="t">${i.title}</div>
+      <div class="p">${money(i.price)}${i.size ? ' · ' + i.size : ''}</div>
+      ${sold ? `<div class="tag">в архиве, ${left === 0 ? 'удаляется сегодня' : left + ' дн.'}</div>` : ''}
+    </div>
+    <div class="act">
+      ${sold
+        ? `<button class="undo-btn" onclick="undo(${i.id})">Вернуть</button>`
+        : `<button class="sold-btn" onclick="markSold(${i.id})">Продано</button>`}
+    </div>
+  </div>`;
+}
+
+/* ═══════════ действия ═══════════ */
+async function markSold(id){
+  const it = ITEMS.find(x => x.id === id);
+  if (!it) return;
+  if (!confirm(`Отметить проданным?\n\n${it.title}\n${money(it.price)}\n\n` +
+      'Вещь уйдёт из каталога в архив на 7 дней.')) return;
+
+  SOLD[id] = new Date().toISOString();
+  render();
+  try{
+    await saveState(`Продано: ${it.title}`);
+    toast('Отмечено. Через минуту пропадёт из каталога.');
+  }catch(e){
+    delete SOLD[id];
+    render();
+    toast('Не сохранилось: ' + e.message, true);
+  }
+}
+
+async function undo(id){
+  const it = ITEMS.find(x => x.id === id);
+  delete SOLD[id];
+  render();
+  try{
+    await saveState(`Возврат в продажу: ${it ? it.title : id}`);
+    toast('Возвращено в каталог.');
+  }catch(e){
+    SOLD[id] = new Date().toISOString();
+    render();
+    toast('Не сохранилось: ' + e.message, true);
+  }
+}
+
+function toast(msg, bad){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = bad ? 'err' : 'ok';
+  t.classList.remove('hidden');
+  clearTimeout(window.__tt);
+  window.__tt = setTimeout(() => t.classList.add('hidden'), 5000);
+}
+
+/* ═══════════ старт ═══════════ */
+async function boot(){
+  $('#loginErr').textContent = '';
+  try{
+    await loadState();
+    $('#loginBox').classList.add('hidden');
+    $('#main').classList.remove('hidden');
+    render();
+  }catch(e){
+    const msg = String(e.message || e);
+    $('#loginBox').classList.remove('hidden');
+    $('#main').classList.add('hidden');
+    if (msg.startsWith('401') || msg.startsWith('403')){
+      $('#loginErr').textContent =
+        'Токен не подошёл. Проверь, что у него есть доступ Contents: Read and write к репозиторию vyazka.';
+    } else {
+      $('#loginErr').textContent = msg;
+    }
+  }
+}
+
+(function init(){
+  const saved = localStorage.getItem(TOKEN_KEY);
+  if (saved){ TOKEN = saved; boot(); }
+  else $('#token').value = '';
+})();
+</script>
+</body>
+</html>
