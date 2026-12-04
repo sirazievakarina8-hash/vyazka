@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>ВЯЗКА</title>
+<title>ВЯЗКА — секонд-хенд с нотами винтажа</title>
+<link rel="icon" href="brand/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="brand/apple-touch.png">
+<meta name="theme-color" content="#d92b1f">
+<meta property="og:title" content="ВЯЗКА — секонд-хенд с нотами винтажа">
+<meta property="og:image" content="brand/logo.jpg">
+<meta name="description" content="Отобранный секонд-хенд и винтаж. Adidas, Champion, Carhartt, Harley-Davidson. Доставка по России.">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root{
@@ -19,8 +25,8 @@
 
   /* ── шапка ── */
   .top{display:flex;align-items:center;gap:10px;padding:14px 0 8px}
-  .avatar{width:40px;height:40px;border-radius:12px;background:#0f0f0f;color:#fff;
-    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex:0 0 auto}
+  .avatar{width:42px;height:42px;border-radius:12px;object-fit:cover;flex:0 0 auto;
+    border:1px solid var(--line)}
   .shopname{font-size:17px;font-weight:700;line-height:1.1}
   .sub{font-size:12px;color:var(--muted);margin-top:2px}
 
@@ -37,6 +43,43 @@
     font-size:14px;font-weight:500;color:var(--text);border:none;white-space:nowrap}
   .chip.on{background:var(--chip-on);color:#fff}
 
+  /* ── фильтры ── */
+  .fbar{display:flex;gap:8px;margin-bottom:10px}
+  .fbtn,.sortbtn{display:flex;align-items:center;gap:6px;height:36px;padding:0 13px;
+    border-radius:11px;border:1px solid var(--line);background:#fff;font-size:14px;
+    font-weight:500;color:var(--text);font-family:inherit}
+  .fbtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .fcount{background:rgba(255,255,255,.25);border-radius:9px;padding:1px 6px;
+    font-size:12px;font-weight:700;min-width:18px;text-align:center}
+  .fbtn.on .fcount{background:rgba(255,255,255,.3)}
+  .sortbtn{margin-left:auto;color:var(--muted);font-size:13px;padding:0 11px}
+
+  /* панель фильтров */
+  .fpanel{position:fixed;inset:0;z-index:70;display:none;background:rgba(0,0,0,.35)}
+  .fpanel.open{display:block}
+  .fsheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;
+    max-height:88vh;display:flex;flex-direction:column;animation:up .22s ease-out}
+  @keyframes up{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .fhead{display:flex;align-items:center;padding:16px 16px 10px;flex:0 0 auto}
+  .fhead b{font-size:18px}
+  .fhead .x{margin-left:auto;background:none;border:none;font-size:22px;color:var(--muted);padding:0 4px}
+  .fbody{overflow-y:auto;padding:0 16px 8px;flex:1 1 auto}
+  .fsec{margin-bottom:20px}
+  .fsec h4{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;
+    color:var(--muted);margin:0 0 10px}
+  .frow{display:flex;flex-wrap:wrap;gap:8px}
+  .opt{padding:8px 14px;border-radius:20px;background:var(--chip);font-size:14px;
+    border:1.5px solid transparent;font-family:inherit;color:var(--text)}
+  .opt.on{background:#fff;border-color:var(--accent);font-weight:600}
+  .opt .c{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;
+    vertical-align:middle;border:1px solid rgba(0,0,0,.12)}
+  .sz{min-width:46px;justify-content:center;display:inline-flex}
+  .ffoot{display:flex;gap:10px;padding:12px 16px 20px;border-top:1px solid var(--line);flex:0 0 auto}
+  .ffoot button{flex:1;height:46px;border-radius:12px;border:none;font-size:15px;
+    font-weight:600;font-family:inherit}
+  .freset{background:var(--chip);color:var(--text)}
+  .fapply{background:var(--accent);color:#fff}
+
   /* ── сетка ── */
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .card{background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line);
@@ -46,6 +89,7 @@
   .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .thumb .ph{font-size:12px;color:#b0b0b0;text-align:center;padding:8px;line-height:1.35}
   .mono{font-size:30px;font-weight:800;color:#cfcfcf;letter-spacing:1px;font-family:Georgia,'Times New Roman',serif;font-style:italic}
+  .heart.on{color:#e8342a;background:#fff}
   .heart{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;
     background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;
     font-size:13px;border:none;box-shadow:0 1px 4px rgba(0,0,0,.08)}
@@ -129,7 +173,7 @@
 
 <div class="wrap">
   <div class="top">
-    <div class="avatar" id="ava">В</div>
+    <img class="avatar" id="ava" src="brand/logo.jpg" alt="ВЯЗКА">
     <div>
       <div class="shopname" id="shopname">Магазин</div>
       <div class="sub" id="shopsub">секонд-хенд</div>
@@ -143,9 +187,23 @@
     <input id="q" placeholder="Поиск товаров" autocomplete="off">
   </div>
 
+  <div class="fbar">
+    <button class="fbtn" id="fBtn" onclick="openFilters()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M3 6h18M6 12h12M10 18h4"/></svg>
+      Фильтры <span class="fcount" id="fCount" style="display:none">0</span>
+    </button>
+    <button class="sortbtn" id="sortBtn" onclick="cycleSort()">Сначала новые</button>
+  </div>
+
   <div class="chips" id="chips"></div>
   <div class="grid" id="grid"></div>
-  <div class="empty" id="empty" style="display:none">Ничего не нашлось</div>
+  <div class="empty" id="empty" style="display:none">
+    Ничего не нашлось по этим фильтрам<br><br>
+    <button onclick="clearAll()" style="background:#111;color:#fff;border:none;
+      padding:11px 22px;border-radius:11px;font-size:14px;font-weight:600;font-family:inherit">
+      Сбросить всё</button>
+  </div>
 </div>
 
 <!-- карточка товара -->
@@ -160,6 +218,21 @@
   </div>
   <div class="buybar">
     <button class="cta" id="sBuy" onclick="addFromSheet()">В корзину</button>
+  </div>
+</div>
+
+<!-- фильтры -->
+<div class="fpanel" id="fPanel" onclick="if(event.target===this)closeFilters()">
+  <div class="fsheet">
+    <div class="fhead">
+      <b>Фильтры</b>
+      <button class="x" onclick="closeFilters()">✕</button>
+    </div>
+    <div class="fbody" id="fBody"></div>
+    <div class="ffoot">
+      <button class="freset" onclick="resetFilters()">Сбросить</button>
+      <button class="fapply" onclick="applyFilters()">Показать <span id="fApplyCnt"></span></button>
+    </div>
   </div>
 </div>
 
@@ -203,7 +276,7 @@
 </nav>
 
 <script>
-const CATALOG = {"shop": "ВЯЗКА", "subtitle": "секонд-хенд с нотами винтажа", "categories": ["Adidas", "Calvin Klein", "Champion", "The North Face", "Timberland", "Harley-Davidson", "Puma", "Carhartt", "Polo Ralph Lauren", "Футболки", "IZOD", "Steve & Barry's"], "items": [{"id": 1, "title": "Куртка Adidas красная", "brand": "Adidas", "size": "XL", "cond": "отличное", "price": 3600, "descr": "Винтаж 90-х, нейлон. Молнии рабочие, есть потёртость на левом рукаве.", "cat": "Adidas", "photo": "photos/1.1.jpg", "status": "active", "fresh": true, "photos": ["photos/1.1.jpg", "photos/1.2.jpg", "photos/1.3.jpg"]}, {"id": 2, "title": "Свитер Calvin Klein Jeans тёмно-серый", "brand": "Calvin Klein", "size": "L", "cond": "отличное", "price": 1800, "descr": "Тонкий свитер крупной резинки, 100% хлопок, производство Индонезия. Свободный крой с удлинённой спинкой, круглый вырез. Тёмно-серый меланж, дефектов нет.", "cat": "Calvin Klein", "photo": "photos/2.1.jpg", "status": "active", "fresh": true, "photos": ["photos/2.1.jpg", "photos/2.2.jpg"]}, {"id": 3, "title": "Худи Champion Student Life чёрное", "brand": "Champion", "size": "XL", "cond": "отличное", "price": 1900, "descr": "Чёрное худи из плотного футера, карман-кенгуру. Принт на груди — большая буква «M» и надпись Student Life, на рукаве эмблема Colorado School of Mines. Бирка Authentic Athletic Apparel, дефектов нет.", "cat": "Champion", "photo": "photos/3.1.jpg", "status": "active", "fresh": true, "photos": ["photos/3.1.jpg", "photos/3.2.jpg"]}, {"id": 4, "title": "Лонгслив The North Face Snowboard белый", "brand": "The North Face", "size": "M", "cond": "хорошее", "price": 1600, "descr": "Белый лонгслив, хлопок, свободный крой с разрезом по бокам снизу. Крупный принт на груди — сноубордист в полёте. Есть лёгкие следы носки по низу изделия.", "cat": "The North Face", "photo": "photos/4.1.jpg", "status": "active", "fresh": true, "photos": ["photos/4.1.jpg", "photos/4.2.jpg"]}, {"id": 5, "title": "Лонгслив Timberland в резинку синий", "brand": "Timberland", "size": "L", "cond": "отличное", "price": 1800, "descr": "Тёмно-синий лонгслив из тонкого трикотажа в мелкую резинку. Спущенное плечо, накладной карман с вышитым логотипом и декоративными крестиками. Дефектов нет.", "cat": "Timberland", "photo": "photos/5.1.jpg", "status": "active", "fresh": true, "photos": ["photos/5.1.jpg", "photos/5.2.jpg"]}, {"id": 6, "title": "Худи Champion розовое с логотипом", "brand": "Champion", "size": "M", "cond": "хорошее", "price": 1900, "descr": "Светло-розовое худи, плотный футер. Вышитый логотип скриптом бордового цвета, рукав реглан, капюшон с плоскими шнурками. На концах шнурков потрёпанность.", "cat": "Champion", "photo": "photos/6.1.jpg", "status": "active", "fresh": true, "photos": ["photos/6.1.jpg", "photos/6.2.jpg"]}, {"id": 7, "title": "Худи Champion Liberty University чёрное", "brand": "Champion", "size": "S", "cond": "отличное", "price": 1900, "descr": "College Collection. Крупный принт в стиле университетской нашивки: LIBERTY дугой, логотип LU, внизу UNIVERSITY. Капюшон на круглых шнурках с люверсами.", "cat": "Champion", "photo": "photos/7.1.jpg", "status": "active", "fresh": true, "photos": ["photos/7.1.jpg", "photos/7.2.jpg"]}, {"id": 8, "title": "Худи на молнии Harley-Davidson чёрно-белое", "brand": "Harley-Davidson", "size": "XS", "cond": "отличное", "price": 1900, "descr": "Genuine MotorClothes. Чёрный корпус с белой кокеткой, оранжево-белые гоночные полосы. Вышивка HARLEY-DAVIDSON, нашивка Approved, два прорезных кармана. 55% хлопок / 45% полиэстер.", "cat": "Harley-Davidson", "photo": "photos/8.1.jpg", "status": "active", "fresh": true, "photos": ["photos/8.1.jpg", "photos/8.2.jpg"]}, {"id": 9, "title": "Куртка Puma спортивная красная", "brand": "Puma", "size": "XL", "cond": "отличное", "price": 3600, "descr": "Красная ветровка из нейлона, винтаж. Стойка с убирающимся капюшоном, бежевая подкладка. Вышитый логотип скриптом, патч с кошкой на рукаве. Дефектов нет.", "cat": "Puma", "photo": "photos/9.1.jpg", "status": "active", "fresh": false, "photos": ["photos/9.1.jpg", "photos/9.2.jpg"]}, {"id": 10, "title": "Лонгслив Carhartt Henley с принтом чёрный", "brand": "Carhartt", "size": "2XL", "cond": "хорошее", "price": 1800, "descr": "Хенли Loose Fit, плотный хлопок. Три пуговицы на планке, накладной карман с лейблом. Принт RJ Martin ELECTRIC, 35 Years. На ткани мелкие белые точки-зацепки.", "cat": "Carhartt", "photo": "photos/10.1.jpg", "status": "active", "fresh": false, "photos": ["photos/10.1.jpg", "photos/10.2.jpg"]}, {"id": 11, "title": "Лонгслив Polo Ralph Lauren Ski Bear серый меланж", "brand": "Polo Ralph Lauren", "size": "XL (юнош.)", "cond": "отличное", "price": 1800, "descr": "Серый меланжевый лонгслив, прямой крой. Принт Polo Bear в горнолыжной экипировке. Размер XL/G 170/92 (18-20) — юношеская сетка. Дефектов нет.", "cat": "Polo Ralph Lauren", "photo": "photos/11.1.jpg", "status": "active", "fresh": false, "photos": ["photos/11.1.jpg", "photos/11.2.jpg"]}, {"id": 12, "title": "Футболка Believe In Yourself (Bigfoot)", "brand": "винтаж", "size": "—", "cond": "отличное", "price": 700, "descr": "Белая футболка с ретро-принтом: йети на фоне гор и радужных полос, надпись BELIEVE IN YOURSELF, мелким шрифтом Even if nobody else does. Хлопок, прямой крой.", "cat": "Футболки", "photo": "photos/12.1.jpg", "status": "active", "fresh": false, "photos": ["photos/12.1.jpg"]}, {"id": 13, "title": "Футболка Texas A&M University Corpus Christi", "brand": "винтаж", "size": "—", "cond": "отличное", "price": 700, "descr": "Белая футболка с вертикальной надписью Texas A&M University Corpus Christi. Принт — тёмный прямоугольник с тремя стилизованными рыбами. Хлопок, прямой крой.", "cat": "Футболки", "photo": "photos/13.1.jpg", "status": "active", "fresh": false, "photos": ["photos/13.1.jpg"]}, {"id": 14, "title": "Футболка 9/11 Patriot Day OneBlood", "brand": "винтаж", "size": "—", "cond": "отличное", "price": 700, "descr": "Белая футболка с принтом памяти 11 сентября: 9/11 в цветах флага, PATRIOT DAY, We will never forget, GIVE BLOOD. Донорская линейка OneBlood.", "cat": "Футболки", "photo": "photos/14.1.jpg", "status": "active", "fresh": false, "photos": ["photos/14.1.jpg"]}, {"id": 15, "title": "Футболка Jimmy Johnson's Big Chill, Key Largo FL", "brand": "винтаж", "size": "—", "cond": "отличное", "price": 700, "descr": "Белая футболка с принтом-шевроном ресторана BIG CHILL at Fisherman's Cove, внизу KEY LARGO, FL. Пальмы, рыба на крючке, стиль Флорида-Кис.", "cat": "Футболки", "photo": "photos/15.1.jpg", "status": "active", "fresh": false, "photos": ["photos/15.1.jpg"]}, {"id": 16, "title": "Футболка USA Olympics Barcelona 1992", "brand": "винтаж", "size": "M", "cond": "отличное", "price": 700, "descr": "Белая футболка Team USA, Олимпиада 1992 в Барселоне. USA красным с потёртостью, олимпийские кольца, Games of the XXV Olympiad. Классика олимпийского винтажа.", "cat": "Футболки", "photo": "photos/16.1.jpg", "status": "active", "fresh": false, "photos": ["photos/16.1.jpg"]}, {"id": 17, "title": "Жилет вязаный IZOD красный", "brand": "IZOD", "size": "XL/TG", "cond": "отличное", "price": 1800, "descr": "Красный вязаный жилет, V-образный вырез, мелкая вязка. Вышивка герба на груди слева, красный лейбл на боку. Резинка по проймам и низу. Дефектов нет.", "cat": "IZOD", "photo": "photos/17.1.jpg", "status": "active", "fresh": false, "photos": ["photos/17.1.jpg", "photos/17.2.jpg"]}, {"id": 18, "title": "Ветровка Adidas на молнии трёхцветная", "brand": "Adidas", "size": "S", "cond": "отличное", "price": 2700, "descr": "Цветоблок: белый верх, тёмно-синяя середина, ярко-синий низ. Капюшон с белыми шнурками, потайные карманы, сетчатая подкладка. Бирка: US S, UK 8/10, EU 36/38.", "cat": "Adidas", "photo": "photos/18.1.jpg", "status": "active", "fresh": false, "photos": ["photos/18.1.jpg", "photos/18.2.jpg"]}, {"id": 19, "title": "Ветровка Adidas оливковая с тремя полосками", "brand": "Adidas", "size": "S", "cond": "отличное", "price": 3600, "descr": "Оливково-зелёная ветровка, тонкий нейлон. Три белые полоски по плечам и рукавам, вышитый логотип на груди. Капюшон без шнурков, потайные карманы. Дефектов нет.", "cat": "Adidas", "photo": "photos/19.1.jpg", "status": "active", "fresh": false, "photos": ["photos/19.1.jpg", "photos/19.2.jpg"]}, {"id": 20, "title": "Свитшот Steve & Barry's Miami оранжевый", "brand": "Steve & Barry's", "size": "S", "cond": "хорошее", "price": 1500, "descr": "Плотный футер. Крупный принт MIAMI чёрными буквами с белой обводкой. Свободный крой с удлинёнными рукавами. На переде внизу светлый след от прежнего принта.", "cat": "Steve & Barry's", "photo": "photos/20.1.jpg", "status": "active", "fresh": false, "photos": ["photos/20.1.jpg", "photos/20.2.jpg"]}]};
+const CATALOG = {"shop": "ВЯЗКА", "subtitle": "секонд-хенд с нотами винтажа", "categories": ["Adidas", "Calvin Klein", "Champion", "The North Face", "Timberland", "Harley-Davidson", "Puma", "Carhartt", "Polo Ralph Lauren", "Футболки", "IZOD", "Steve & Barry's"], "items": [{"id": 1, "title": "Куртка Adidas красная", "brand": "Adidas", "size": "XL", "cond": "отличное", "price": 3600, "descr": "Винтаж 90-х, нейлон. Молнии рабочие, есть потёртость на левом рукаве.", "cat": "Adidas", "photo": "photos/1.1.jpg", "status": "active", "fresh": true, "photos": ["photos/1.1.jpg", "photos/1.2.jpg", "photos/1.3.jpg"], "type": "Куртка", "style": ["Спорт", "Винтаж"], "color": "Красный", "mat": "Нейлон", "era": "90-е", "gender": "Унисекс", "sizeN": "XL", "isNew": true}, {"id": 2, "title": "Свитер Calvin Klein Jeans тёмно-серый", "brand": "Calvin Klein", "size": "L", "cond": "отличное", "price": 1800, "descr": "Тонкий свитер крупной резинки, 100% хлопок, производство Индонезия. Свободный крой с удлинённой спинкой, круглый вырез. Тёмно-серый меланж, дефектов нет.", "cat": "Calvin Klein", "photo": "photos/2.1.jpg", "status": "active", "fresh": true, "photos": ["photos/2.1.jpg", "photos/2.2.jpg"], "type": "Свитер", "style": ["Кэжуал"], "color": "Серый", "mat": "Хлопок", "era": "00-е", "gender": "Унисекс", "sizeN": "L", "isNew": true}, {"id": 3, "title": "Худи Champion Student Life чёрное", "brand": "Champion", "size": "XL", "cond": "отличное", "price": 1900, "descr": "Чёрное худи из плотного футера, карман-кенгуру. Принт на груди — большая буква «M» и надпись Student Life, на рукаве эмблема Colorado School of Mines. Бирка Authentic Athletic Apparel, дефектов нет.", "cat": "Champion", "photo": "photos/3.1.jpg", "status": "active", "fresh": true, "photos": ["photos/3.1.jpg", "photos/3.2.jpg"], "type": "Худи", "style": ["Стрит", "Спорт"], "color": "Чёрный", "mat": "Футер", "era": "00-е", "gender": "Унисекс", "sizeN": "XL", "isNew": true}, {"id": 4, "title": "Лонгслив The North Face Snowboard белый", "brand": "The North Face", "size": "M", "cond": "хорошее", "price": 1600, "descr": "Белый лонгслив, хлопок, свободный крой с разрезом по бокам снизу. Крупный принт на груди — сноубордист в полёте. Есть лёгкие следы носки по низу изделия.", "cat": "The North Face", "photo": "photos/4.1.jpg", "status": "active", "fresh": true, "photos": ["photos/4.1.jpg", "photos/4.2.jpg"], "type": "Лонгслив", "style": ["Спорт"], "color": "Белый", "mat": "Хлопок", "era": "90-е", "gender": "Унисекс", "sizeN": "M", "isNew": true}, {"id": 5, "title": "Лонгслив Timberland в резинку синий", "brand": "Timberland", "size": "L", "cond": "отличное", "price": 1800, "descr": "Тёмно-синий лонгслив из тонкого трикотажа в мелкую резинку. Спущенное плечо, накладной карман с вышитым логотипом и декоративными крестиками. Дефектов нет.", "cat": "Timberland", "photo": "photos/5.1.jpg", "status": "active", "fresh": true, "photos": ["photos/5.1.jpg", "photos/5.2.jpg"], "type": "Лонгслив", "style": ["Кэжуал"], "color": "Синий", "mat": "Трикотаж", "era": "90-е", "gender": "Унисекс", "sizeN": "L", "isNew": true}, {"id": 6, "title": "Худи Champion розовое с логотипом", "brand": "Champion", "size": "M", "cond": "хорошее", "price": 1900, "descr": "Светло-розовое худи, плотный футер. Вышитый логотип скриптом бордового цвета, рукав реглан, капюшон с плоскими шнурками. На концах шнурков потрёпанность.", "cat": "Champion", "photo": "photos/6.1.jpg", "status": "active", "fresh": true, "photos": ["photos/6.1.jpg", "photos/6.2.jpg"], "type": "Худи", "style": ["Стрит"], "color": "Розовый", "mat": "Футер", "era": "00-е", "gender": "Унисекс", "sizeN": "M", "isNew": false}, {"id": 7, "title": "Худи Champion Liberty University чёрное", "brand": "Champion", "size": "S", "cond": "отличное", "price": 1900, "descr": "College Collection. Крупный принт в стиле университетской нашивки: LIBERTY дугой, логотип LU, внизу UNIVERSITY. Капюшон на круглых шнурках с люверсами.", "cat": "Champion", "photo": "photos/7.1.jpg", "status": "active", "fresh": true, "photos": ["photos/7.1.jpg", "photos/7.2.jpg"], "type": "Худи", "style": ["Стрит", "Спорт"], "color": "Чёрный", "mat": "Футер", "era": "00-е", "gender": "Унисекс", "sizeN": "S", "isNew": false}, {"id": 8, "title": "Худи на молнии Harley-Davidson чёрно-белое", "brand": "Harley-Davidson", "size": "XS", "cond": "отличное", "price": 1900, "descr": "Genuine MotorClothes. Чёрный корпус с белой кокеткой, оранжево-белые гоночные полосы. Вышивка HARLEY-DAVIDSON, нашивка Approved, два прорезных кармана. 55% хлопок / 45% полиэстер.", "cat": "Harley-Davidson", "photo": "photos/8.1.jpg", "status": "active", "fresh": true, "photos": ["photos/8.1.jpg", "photos/8.2.jpg"], "type": "Худи", "style": ["Стрит", "Байк"], "color": "Чёрный", "mat": "Футер", "era": "00-е", "gender": "Унисекс", "sizeN": "XS", "isNew": false}, {"id": 9, "title": "Куртка Puma спортивная красная", "brand": "Puma", "size": "XL", "cond": "отличное", "price": 3600, "descr": "Красная ветровка из нейлона, винтаж. Стойка с убирающимся капюшоном, бежевая подкладка. Вышитый логотип скриптом, патч с кошкой на рукаве. Дефектов нет.", "cat": "Puma", "photo": "photos/9.1.jpg", "status": "active", "fresh": false, "photos": ["photos/9.1.jpg", "photos/9.2.jpg"], "type": "Куртка", "style": ["Спорт", "Винтаж"], "color": "Красный", "mat": "Нейлон", "era": "90-е", "gender": "Унисекс", "sizeN": "XL", "isNew": false}, {"id": 10, "title": "Лонгслив Carhartt Henley с принтом чёрный", "brand": "Carhartt", "size": "2XL", "cond": "хорошее", "price": 1800, "descr": "Хенли Loose Fit, плотный хлопок. Три пуговицы на планке, накладной карман с лейблом. Принт RJ Martin ELECTRIC, 35 Years. На ткани мелкие белые точки-зацепки.", "cat": "Carhartt", "photo": "photos/10.1.jpg", "status": "active", "fresh": false, "photos": ["photos/10.1.jpg", "photos/10.2.jpg"], "type": "Лонгслив", "style": ["Стрит", "Рабочий"], "color": "Чёрный", "mat": "Хлопок", "era": "00-е", "gender": "Мужское", "sizeN": "XXL", "isNew": false}, {"id": 11, "title": "Лонгслив Polo Ralph Lauren Ski Bear серый меланж", "brand": "Polo Ralph Lauren", "size": "XL (юнош.)", "cond": "отличное", "price": 1800, "descr": "Серый меланжевый лонгслив, прямой крой. Принт Polo Bear в горнолыжной экипировке. Размер XL/G 170/92 (18-20) — юношеская сетка. Дефектов нет.", "cat": "Polo Ralph Lauren", "photo": "photos/11.1.jpg", "status": "active", "fresh": false, "photos": ["photos/11.1.jpg", "photos/11.2.jpg"], "type": "Лонгслив", "style": ["Кэжуал"], "color": "Серый", "mat": "Хлопок", "era": "00-е", "gender": "Подросток", "sizeN": "XL", "isNew": false}, {"id": 12, "title": "Футболка Believe In Yourself (Bigfoot)", "brand": "винтаж", "size": "—", "cond": "отличное", "price": 700, "descr": "Белая футболка с ретро-принтом: йети на фоне гор и радужных полос, надпись BELIEVE IN YOURSELF, мелким шрифтом Even if nobody else does. Хлопок, прямой крой.", "cat": "Футболки", "photo": "photos/12.1.jpg", "status": "active", "fresh": false, "photos": ["photos/12.1.jpg"], "type": "Футболка", "style": ["Винтаж"], "color": "Белый", "mat": "Хлопок", "era": "90-е", "gender": "Унисекс", "sizeN": "", "isNew": false}, {"id": 13, "title": "Футболка Texas A&M University Corpus Christi", "brand": "винтаж", "size": "—", "cond": "отличное", "price": 700, "descr": "Белая футболка с вертикальной надписью Texas A&M University Corpus Christi. Принт — тёмный прямоугольник с тремя стилизованными рыбами. Хлопок, прямой крой.", "cat": "Футболки", "photo": "photos/13.1.jpg", "status": "active", "fresh": false, "photos": ["photos/13.1.jpg"], "type": "Футболка", "style": ["Винтаж"], "color": "Белый", "mat": "Хлопок", "era": "00-е", "gender": "Унисекс", "sizeN": "", "isNew": false}, {"id": 14, "title": "Футболка 9/11 Patriot Day OneBlood", "brand": "винтаж", "size": "—", "cond": "отличное", "price": 700, "descr": "Белая футболка с принтом памяти 11 сентября: 9/11 в цветах флага, PATRIOT DAY, We will never forget, GIVE BLOOD. Донорская линейка OneBlood.", "cat": "Футболки", "photo": "photos/14.1.jpg", "status": "active", "fresh": false, "photos": ["photos/14.1.jpg"], "type": "Футболка", "style": ["Винтаж"], "color": "Белый", "mat": "Хлопок", "era": "00-е", "gender": "Унисекс", "sizeN": "", "isNew": false}, {"id": 15, "title": "Футболка Jimmy Johnson's Big Chill, Key Largo FL", "brand": "винтаж", "size": "—", "cond": "отличное", "price": 700, "descr": "Белая футболка с принтом-шевроном ресторана BIG CHILL at Fisherman's Cove, внизу KEY LARGO, FL. Пальмы, рыба на крючке, стиль Флорида-Кис.", "cat": "Футболки", "photo": "photos/15.1.jpg", "status": "active", "fresh": false, "photos": ["photos/15.1.jpg"], "type": "Футболка", "style": ["Винтаж"], "color": "Белый", "mat": "Хлопок", "era": "90-е", "gender": "Унисекс", "sizeN": "", "isNew": false}, {"id": 16, "title": "Футболка USA Olympics Barcelona 1992", "brand": "винтаж", "size": "M", "cond": "отличное", "price": 700, "descr": "Белая футболка Team USA, Олимпиада 1992 в Барселоне. USA красным с потёртостью, олимпийские кольца, Games of the XXV Olympiad. Классика олимпийского винтажа.", "cat": "Футболки", "photo": "photos/16.1.jpg", "status": "active", "fresh": false, "photos": ["photos/16.1.jpg"], "type": "Футболка", "style": ["Винтаж", "Спорт"], "color": "Белый", "mat": "Хлопок", "era": "90-е", "gender": "Унисекс", "sizeN": "M", "isNew": false}, {"id": 17, "title": "Жилет вязаный IZOD красный", "brand": "IZOD", "size": "XL/TG", "cond": "отличное", "price": 1800, "descr": "Красный вязаный жилет, V-образный вырез, мелкая вязка. Вышивка герба на груди слева, красный лейбл на боку. Резинка по проймам и низу. Дефектов нет.", "cat": "IZOD", "photo": "photos/17.1.jpg", "status": "active", "fresh": false, "photos": ["photos/17.1.jpg", "photos/17.2.jpg"], "type": "Жилет", "style": ["Кэжуал"], "color": "Красный", "mat": "Вязка", "era": "90-е", "gender": "Мужское", "sizeN": "XL", "isNew": false}, {"id": 18, "title": "Ветровка Adidas на молнии трёхцветная", "brand": "Adidas", "size": "S", "cond": "отличное", "price": 2700, "descr": "Цветоблок: белый верх, тёмно-синяя середина, ярко-синий низ. Капюшон с белыми шнурками, потайные карманы, сетчатая подкладка. Бирка: US S, UK 8/10, EU 36/38.", "cat": "Adidas", "photo": "photos/18.1.jpg", "status": "active", "fresh": false, "photos": ["photos/18.1.jpg", "photos/18.2.jpg"], "type": "Ветровка", "style": ["Спорт"], "color": "Синий", "mat": "Нейлон", "era": "90-е", "gender": "Женское", "sizeN": "S", "isNew": false}, {"id": 19, "title": "Ветровка Adidas оливковая с тремя полосками", "brand": "Adidas", "size": "S", "cond": "отличное", "price": 3600, "descr": "Оливково-зелёная ветровка, тонкий нейлон. Три белые полоски по плечам и рукавам, вышитый логотип на груди. Капюшон без шнурков, потайные карманы. Дефектов нет.", "cat": "Adidas", "photo": "photos/19.1.jpg", "status": "active", "fresh": false, "photos": ["photos/19.1.jpg", "photos/19.2.jpg"], "type": "Ветровка", "style": ["Спорт", "Винтаж"], "color": "Оливковый", "mat": "Нейлон", "era": "90-е", "gender": "Унисекс", "sizeN": "S", "isNew": false}, {"id": 20, "title": "Свитшот Steve & Barry's Miami оранжевый", "brand": "Steve & Barry's", "size": "S", "cond": "хорошее", "price": 1500, "descr": "Плотный футер. Крупный принт MIAMI чёрными буквами с белой обводкой. Свободный крой с удлинёнными рукавами. На переде внизу светлый след от прежнего принта.", "cat": "Steve & Barry's", "photo": "photos/20.1.jpg", "status": "active", "fresh": false, "photos": ["photos/20.1.jpg", "photos/20.2.jpg"], "type": "Свитшот", "style": ["Стрит"], "color": "Оранжевый", "mat": "Футер", "era": "00-е", "gender": "Унисекс", "sizeN": "S", "isNew": false}], "facets": {"types": ["Ветровка", "Жилет", "Куртка", "Лонгслив", "Свитер", "Свитшот", "Футболка", "Худи"], "styles": ["Байк", "Винтаж", "Кэжуал", "Рабочий", "Спорт", "Стрит"], "sizes": ["XS", "S", "M", "L", "XL", "XXL"], "brands": ["Adidas", "Calvin Klein", "Carhartt", "Champion", "Harley-Davidson", "IZOD", "Polo Ralph Lauren", "Puma", "Steve & Barry's", "The North Face", "Timberland"], "colors": ["Белый", "Красный", "Оливковый", "Оранжевый", "Розовый", "Серый", "Синий", "Чёрный"]}};
 </script>
 <script>
 const tg = window.Telegram?.WebApp;
@@ -220,7 +293,6 @@ async function loadCatalog(){
     ITEMS = d.items || [];
     $('#shopname').textContent = d.shop || 'ВЯЗКА';
     $('#shopsub').textContent = d.subtitle || 'секонд-хенд с нотами винтажа';
-    $('#ava').textContent = (d.shop || 'М')[0].toUpperCase();
     $('#pShop').textContent = d.shop || '—';
     $('#pCount').textContent = ITEMS.length;
     buildChips(d.categories || []);
@@ -250,11 +322,198 @@ function setFilter(k, el){
 function visible(){
   const q = $('#q').value.trim().toLowerCase();
   let arr = ITEMS.filter(i => i.status !== 'sold');
-  if (FILTER === 'new') arr = arr.slice(0, 8);
+
+  // чипсы сверху
+  if (FILTER === 'new') arr = arr.filter(i => i.isNew);
   else if (FILTER !== 'all') arr = arr.filter(i => (i.cat || i.brand || '') === FILTER);
-  if (q) arr = arr.filter(i =>
-    (i.title + ' ' + (i.brand||'') + ' ' + (i.size||'')).toLowerCase().includes(q));
+
+  // фильтры панели
+  const F = APPLIED;
+  if (F.types.length)  arr = arr.filter(i => F.types.includes(i.type));
+  if (F.styles.length) arr = arr.filter(i => (i.style||[]).some(s => F.styles.includes(s)));
+  if (F.sizes.length)  arr = arr.filter(i => F.sizes.includes(i.sizeN));
+  if (F.brands.length) arr = arr.filter(i => F.brands.includes(i.brand));
+  if (F.colors.length) arr = arr.filter(i => F.colors.includes(i.color));
+  if (F.cond.length)   arr = arr.filter(i => F.cond.includes(i.cond));
+  if (F.price)         arr = arr.filter(i => i.price <= F.price);
+
+  // поиск: ищем и по стилю, и по типу, и по цвету, и по описанию
+  if (q){
+    const words = q.split(/\s+/).filter(Boolean);
+    arr = arr.filter(i => {
+      const hay = [
+        i.title, i.brand, i.size, i.type, i.color, i.mat, i.era, i.gender,
+        (i.style||[]).join(' '), i.descr
+      ].join(' ').toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
+  }
+
+  // сортировка
+  const s = SORT;
+  if (s === 'price-asc')  arr = [...arr].sort((a,b) => a.price - b.price);
+  if (s === 'price-desc') arr = [...arr].sort((a,b) => b.price - a.price);
+  if (s === 'new')        arr = [...arr].sort((a,b) => b.id - a.id);
+
   return arr;
+}
+
+
+/* ─────────── фильтры ─────────── */
+let APPLIED = { types:[], styles:[], sizes:[], brands:[], colors:[], cond:[], price:0 };
+let DRAFT   = null;
+let SORT    = 'new';
+
+const SORTS = [
+  ['new',        'Сначала новые'],
+  ['price-asc',  'Сначала дешевле'],
+  ['price-desc', 'Сначала дороже'],
+];
+
+function cycleSort(){
+  const k = SORTS.findIndex(s => s[0] === SORT);
+  const n = SORTS[(k + 1) % SORTS.length];
+  SORT = n[0];
+  $('#sortBtn').textContent = n[1];
+  render();
+}
+
+function activeCount(f){
+  f = f || APPLIED;
+  return f.types.length + f.styles.length + f.sizes.length +
+         f.brands.length + f.colors.length + f.cond.length + (f.price ? 1 : 0);
+}
+
+function updateFCount(){
+  const n = activeCount();
+  const el = $('#fCount');
+  el.style.display = n ? 'inline-block' : 'none';
+  el.textContent = n;
+  $('#fBtn').classList.toggle('on', n > 0);
+}
+
+function openFilters(){
+  DRAFT = JSON.parse(JSON.stringify(APPLIED));
+  drawFilters();
+  $('#fPanel').classList.add('open');
+  if (tg) tg.BackButton.show(), tg.BackButton.onClick(closeFilters);
+}
+
+function closeFilters(){
+  $('#fPanel').classList.remove('open');
+  if (tg && !OPEN_ID) tg.BackButton.hide();
+}
+
+function toggleDraft(key, val){
+  const a = DRAFT[key];
+  const i = a.indexOf(val);
+  if (i >= 0) a.splice(i, 1); else a.push(val);
+  drawFilters();
+}
+
+function drawFilters(){
+  const F = CATALOG.facets || {};
+  const items = ITEMS.filter(i => i.status !== 'sold');
+
+  // предпросмотр количества
+  const f = DRAFT;
+  const cnt = items.filter(i => {
+    if (f.types.length  && !f.types.includes(i.type)) return false;
+    if (f.styles.length && !(i.style||[]).some(s => f.styles.includes(s))) return false;
+    if (f.sizes.length  && !f.sizes.includes(i.sizeN)) return false;
+    if (f.brands.length && !f.brands.includes(i.brand)) return false;
+    if (f.colors.length && !f.colors.includes(i.color)) return false;
+    if (f.cond.length   && !f.cond.includes(i.cond)) return false;
+    if (f.price && i.price > f.price) return false;
+    return true;
+  }).length;
+  $('#fApplyCnt').textContent = cnt;
+
+  const colorHex = {
+    'Чёрный':'#111','Белый':'#fff','Серый':'#9a9a9a','Синий':'#254b8a',
+    'Красный':'#d92b1f','Розовый':'#e8a5b8','Оранжевый':'#e8701a',
+    'Оливковый':'#5c6b3a'
+  };
+
+  const sec = (title, key, opts, render) => `
+    <div class="fsec">
+      <h4>${title}</h4>
+      <div class="frow">${opts.map(o => render(o, key)).join('')}</div>
+    </div>`;
+
+  let out = '';
+
+  out += sec('Категория', 'types', F.types || [], (o,k) =>
+    `<button class="opt ${DRAFT[k].includes(o)?'on':''}" onclick="toggleDraft('${k}','${o}')">${o}</button>`);
+
+  out += sec('Стиль', 'styles', F.styles || [], (o,k) =>
+    `<button class="opt ${DRAFT[k].includes(o)?'on':''}" onclick="toggleDraft('${k}','${o}')">${o}</button>`);
+
+  out += sec('Размер', 'sizes', (F.sizes || []).filter(s => ITEMS.some(i => i.sizeN === s)), (o,k) =>
+    `<button class="opt sz ${DRAFT[k].includes(o)?'on':''}" onclick="toggleDraft('${k}','${o}')">${o}</button>`);
+
+  out += sec('Цвет', 'colors', F.colors || [], (o,k) =>
+    `<button class="opt ${DRAFT[k].includes(o)?'on':''}" onclick="toggleDraft('${k}','${o}')">
+      <span class="c" style="background:${colorHex[o]||'#ccc'}"></span>${o}</button>`);
+
+  out += sec('Бренд', 'brands', F.brands || [], (o,k) =>
+    `<button class="opt ${DRAFT[k].includes(o)?'on':''}" onclick="toggleDraft('${k}','${o}')">${o}</button>`);
+
+  out += sec('Состояние', 'cond', ['отличное','хорошее'], (o,k) =>
+    `<button class="opt ${DRAFT[k].includes(o)?'on':''}" onclick="toggleDraft('${k}','${o}')">${o}</button>`);
+
+  // цена
+  const maxP = Math.max(...ITEMS.map(i => i.price));
+  out += `<div class="fsec">
+    <h4>Цена до ${DRAFT.price ? DRAFT.price + ' ₽' : maxP + ' ₽'}</h4>
+    <input type="range" min="500" max="${maxP}" step="100"
+      value="${DRAFT.price || maxP}" oninput="setPrice(this.value)"
+      style="width:100%;accent-color:#111">
+  </div>`;
+
+  $('#fBody').innerHTML = out;
+}
+
+function setPrice(v){
+  const maxP = Math.max(...ITEMS.map(i => i.price));
+  DRAFT.price = (+v >= maxP) ? 0 : +v;
+  drawFilters();
+}
+
+function resetFilters(){
+  DRAFT = { types:[], styles:[], sizes:[], brands:[], colors:[], cond:[], price:0 };
+  drawFilters();
+}
+
+function applyFilters(){
+  APPLIED = JSON.parse(JSON.stringify(DRAFT));
+  updateFCount();
+  closeFilters();
+  render();
+}
+
+function clearAll(){
+  APPLIED = { types:[], styles:[], sizes:[], brands:[], colors:[], cond:[], price:0 };
+  FILTER = 'all';
+  SORT = 'new';
+  $('#q').value = '';
+  $('#sortBtn').textContent = SORTS[0][1];
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.f === 'all'));
+  updateFCount();
+  render();
+}
+
+/* ─────────── избранное ─────────── */
+let FAV = new Set();
+function loadFav(){
+  try{ const s = localStorage.getItem('vyazka_fav'); if (s) FAV = new Set(JSON.parse(s)); }catch(e){}
+}
+function saveFav(){ try{ localStorage.setItem('vyazka_fav', JSON.stringify([...FAV])); }catch(e){} }
+function toggleFav(id, ev){
+  if (ev) ev.stopPropagation();
+  if (FAV.has(id)) FAV.delete(id); else FAV.add(id);
+  saveFav(); render();
+  if (tg) tg.HapticFeedback?.impactOccurred('light');
 }
 
 function render(){
@@ -266,7 +525,7 @@ function render(){
         <div class="ph mono">${(i.brand||i.title||'?').slice(0,2).toUpperCase()}</div>
         ${(i.photos&&i.photos[0])||i.photo ? `<img src="${(i.photos&&i.photos[0])||i.photo}" loading="lazy" alt="" onerror="this.remove()">` : ''}
         ${i.fresh ? '<span class="badge">NEW</span>' : ''}
-        <button class="heart" onclick="event.stopPropagation()">♡</button>
+        <button class="heart ${FAV.has(i.id)?'on':''}" onclick="toggleFav(${i.id},event)">${FAV.has(i.id)?'♥':'♡'}</button>
       </div>
       <div class="meta">
         <div class="name">${esc(i.title)}</div>
@@ -429,6 +688,8 @@ function go(view){
 
 $('#q').addEventListener('input', render);
 
+loadFav();
+updateFCount();
 loadCatalog();
 </script>
 </body>
