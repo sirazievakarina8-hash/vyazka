@@ -269,7 +269,10 @@
 
 <!-- корзина -->
 <div id="cartView" style="display:none" class="wrap">
-  <div style="font-size:22px;font-weight:800;padding:16px 0 6px">Корзина</div>
+  <div style="font-size:22px;font-weight:800;padding:16px 0 2px">Корзина</div>
+  <div style="font-size:12px;color:var(--muted);padding-bottom:10px">
+    Каждая вещь в единственном экземпляре — 1 шт. на позицию
+  </div>
   <div id="cartList"></div>
   <div id="cartEmpty" class="empty" style="display:none">Пока пусто.<br>Загляни в каталог</div>
 </div>
@@ -701,6 +704,11 @@ function openSheet(id){
       : `ПРОДАНО · в архиве ещё ${left} дн.`;
     buy.disabled = true;
     buy.style.background = '#c9c9ce';
+  } else if (CART[i.id]) {
+    // вещь уже отложена — второй раз её не положить
+    buy.textContent = 'Уже в корзине';
+    buy.disabled = false;
+    buy.style.background = '#0a7d3f';
   } else {
     buy.textContent = 'В корзину';
     buy.disabled = false;
@@ -725,22 +733,29 @@ function addFromSheet(){
 
 /* ── корзина ── */
 function addToCart(id){
-  CART[id] = (CART[id] || 0) + 1;
+  const i = ITEMS.find(x => x.id === +id);
+  if (!i || isSold(i)) return;            // проданное не кладём
+
+  // Каждая вещь существует в единственном экземпляре — вторую не добавить.
+  // Повторное нажатие не увеличивает количество, а просто открывает корзину.
+  CART[id] = 1;
+
   saveCart(); updateBadge();
   if (tg) tg.HapticFeedback?.impactOccurred('light');
   if (OPEN_ID) closeSheet();
   go('cart');
 }
+// Раньше здесь было ±количество. Теперь вещь одна — оставил заглушку,
+// чтобы старые ссылки/кэш не ломали страницу.
 function setQty(id, d){
-  CART[id] = (CART[id] || 0) + d;
-  if (CART[id] <= 0) delete CART[id];
-  saveCart(); updateBadge(); renderCart();
+  if (d < 0) removeItem(id);
 }
 function removeItem(id){
   delete CART[id];
   saveCart(); updateBadge(); renderCart();
 }
-function cartCount(){ return Object.values(CART).reduce((a,b)=>a+b,0); }
+// Каждая позиция — ровно 1 шт. Считаем вещи, а не количество.
+function cartCount(){ return Object.keys(CART).length; }
 function cartSum(){
   return Object.entries(CART).reduce((s,[id,n]) => {
     const i = ITEMS.find(x => x.id === +id);
@@ -767,11 +782,9 @@ function renderCart(){
       <div class="th">${(i.photos&&i.photos[0])||i.photo ? `<img src="${(i.photos&&i.photos[0])||i.photo}" alt="" onerror="this.remove()">` : ''}</div>
       <div class="inf">
         <div class="t">${esc(i.title)}</div>
-        <div class="s">${esc(i.size||'')}</div>
-        <div class="qty">
-          <button onclick="setQty(${id},-1)">−</button>
-          <span>${CART[id]}</span>
-          <button onclick="setQty(${id},1)">+</button>
+        <div class="s">${esc(i.size||'')}${i.size ? ' · ' : ''}1 шт. в наличии</div>
+        <div class="qty" style="color:var(--muted);font-size:11px">
+          единственный экземпляр
         </div>
       </div>
       <div style="text-align:right">
@@ -796,7 +809,10 @@ function restoreCart(){
   let dropped = 0;
   Object.keys(CART).forEach(id => {
     const it = ITEMS.find(x => x.id === +id);
-    if (!it || isSold(it)) { delete CART[id]; dropped++; }
+    if (!it || isSold(it)) { delete CART[id]; dropped++; return; }
+
+    // старые корзины могли хранить количество 2, 5, 10 — теперь всегда 1
+    if (CART[id] !== 1){ CART[id] = 1; dropped++; }
   });
   if (dropped){ saveCart(); }
 
@@ -815,7 +831,7 @@ const NT = {
 
 async function notifySeller(order){
   const lines = order.items.map(it =>
-    `• ${it.sku || ''} ${it.title}${it.size ? ' (' + it.size + ')' : ''} ×${it.qty} — ${money(it.price * it.qty)}`);
+    `• ${it.sku || ''} ${it.title}${it.size ? ' (' + it.size + ')' : ''} — ${money(it.price)}`);
   const msg = lines.join('\n') + '\n\nИтого: ' + money(order.total);
 
   try{
@@ -902,7 +918,7 @@ function showThanks(order, status){
       <div class="tt">Заказ отправлен</div>
       <div class="ts">
         ${order.items.map(it =>
-          `${esc(it.title)}${it.size ? ' (' + esc(it.size) + ')' : ''} ×${it.qty}`
+          `${esc(it.title)}${it.size ? ' (' + esc(it.size) + ')' : ''}`
         ).join('<br>')}
       </div>
       <div class="tsum">${money(order.total)}</div>
