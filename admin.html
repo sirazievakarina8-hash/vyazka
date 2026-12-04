@@ -17,6 +17,26 @@
   .top .s{font-size:12px;color:var(--muted);margin-top:1px}
 
   .card{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+
+  /* поиск */
+  .sbox{position:relative;margin-bottom:10px}
+  .sbox input{width:100%;height:42px;border:none;background:var(--chip);border-radius:11px;
+    padding:0 38px 0 36px;font-size:15px;font-family:inherit;outline:none;color:var(--text)}
+  .sbox svg{position:absolute;left:12px;top:13px;opacity:.4}
+  .qx{position:absolute;right:6px;top:6px;width:30px;height:30px;border:none;background:none;
+    font-size:16px;color:var(--muted);padding:0;border-radius:8px}
+
+  /* вкладки */
+  .tabs{display:flex;gap:7px;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;height:34px;padding:0 13px;border-radius:10px;background:var(--chip);
+    font-size:13px;font-weight:500;color:var(--text);font-family:inherit;border:none}
+  .tab.on{background:#0f0f0f;color:#fff}
+  .tab b{font-weight:700;opacity:.65;margin-left:3px}
+
+  .sku{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--muted);
+    letter-spacing:.3px}
+  .nomatch{text-align:center;padding:34px 10px;color:var(--muted);font-size:14px;line-height:1.5}
   input[type=password],input[type=text]{width:100%;height:42px;border:1px solid var(--line);
     border-radius:11px;padding:0 12px;font-size:15px;font-family:inherit;outline:none}
   input:focus{border-color:#0f0f0f}
@@ -88,6 +108,20 @@
       onclick="logout()">Выйти</button>
   </div>
 
+  <div class="sbox">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000"
+      stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="q" placeholder="Поиск: название, бренд, артикул…" autocomplete="off"
+      oninput="render()">
+    <button class="qx" id="qx" onclick="clearQ()" style="display:none">✕</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" data-t="all" onclick="setTab('all',this)">Все <b id="tAll"></b></button>
+    <button class="tab" data-t="active" onclick="setTab('active',this)">В продаже <b id="tAct"></b></button>
+    <button class="tab" data-t="arch" onclick="setTab('arch',this)">Архив <b id="tArch"></b></button>
+  </div>
+
   <div class="card" id="listBox"></div>
 
   <div class="arch">
@@ -111,6 +145,7 @@ let TOKEN = '';
 let SOLD  = {};      // id -> iso
 let ITEMS = [];
 let SHA   = null;    // для обновления файла в GitHub
+let TAB   = 'all';   // all | active | arch
 
 function $(s){ return document.querySelector(s); }
 function money(n){ return n.toLocaleString('ru-RU') + ' ₽'; }
@@ -208,24 +243,77 @@ function daysLeft(iso){
   return Math.max(0, 7 - Math.floor(ms / 86400000));
 }
 
+function norm(s){
+  return String(s || '').toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[^a-zа-я0-9\s-]/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// ищем по названию, бренду, артикулу, размеру, цвету, стилю, типу
+function matches(i, q){
+  if (!q) return true;
+  const hay = norm([
+    i.title, i.brand, i.sku, i.size, i.sizeN, i.color, i.mat, i.era,
+    i.type, i.gender, (i.style || []).join(' '), i.descr
+  ].join(' '));
+  // все слова запроса должны найтись
+  return q.split(' ').every(w => hay.includes(w));
+}
+
+function clearQ(){
+  $('#q').value = '';
+  render();
+}
+
+function setTab(t, el){
+  TAB = t;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  render();
+}
+
 function render(){
+  const q = norm($('#q').value);
+  $('#qx').style.display = q ? 'block' : 'none';
+
   const active = ITEMS.filter(i => !SOLD[i.id]);
   const arch   = ITEMS.filter(i => SOLD[i.id]);
 
   $('#cntActive').textContent = active.length;
   $('#cntArch').textContent = arch.length;
+  $('#tAll').textContent  = ITEMS.length;
+  $('#tAct').textContent  = active.length;
+  $('#tArch').textContent = arch.length;
+
+  const fa = active.filter(i => matches(i, q));
+  const fb = arch.filter(i => matches(i, q));
 
   let html = '';
 
-  if (arch.length){
-    html += `<div style="font-size:11px;font-weight:700;text-transform:uppercase;
-      letter-spacing:.5px;color:var(--muted);margin-bottom:6px">В архиве</div>`;
-    html += arch.map(i => itemRow(i, true)).join('');
+  const showArch = (TAB === 'all' || TAB === 'arch') && fb.length;
+  const showAct  = (TAB === 'all' || TAB === 'active');
+
+  if (showArch){
+    html += `<div class="sec">В архиве · ${fb.length}</div>`;
+    html += fb.map(i => itemRow(i, true)).join('');
   }
 
-  html += `<div style="font-size:11px;font-weight:700;text-transform:uppercase;
-    letter-spacing:.5px;color:var(--muted);margin:14px 0 6px">В продаже</div>`;
-  html += active.map(i => itemRow(i, false)).join('');
+  if (showAct){
+    if (fa.length){
+      if (TAB === 'all') html += `<div class="sec" style="margin-top:14px">В продаже · ${fa.length}</div>`;
+      html += fa.map(i => itemRow(i, false)).join('');
+    } else if (!q && TAB === 'active'){
+      html += `<div class="nomatch">Пока ничего не продано</div>`;
+    }
+  }
+
+  if (!fa.length && !fb.length){
+    html = `<div class="nomatch">
+      Ничего не нашлось по запросу «${$('#q').value.trim()}»<br><br>
+      <button class="ghost" style="height:36px;font-size:13px" onclick="clearQ()">Очистить</button>
+    </div>`;
+  }
 
   $('#listBox').innerHTML = html;
 }
@@ -237,7 +325,7 @@ function itemRow(i, sold){
     <div class="th">${ph ? `<img src="${ph}" alt="" onerror="this.remove()">` : ''}</div>
     <div class="inf">
       <div class="t">${i.title}</div>
-      <div class="p">${money(i.price)}${i.size ? ' · ' + i.size : ''}</div>
+      <div class="p"><span class="sku">${i.sku || ''}</span> · ${money(i.price)}${i.size ? ' · ' + i.size : ''}</div>
       ${sold ? `<div class="tag">в архиве, ${left === 0 ? 'удаляется сегодня' : left + ' дн.'}</div>` : ''}
     </div>
     <div class="act">
