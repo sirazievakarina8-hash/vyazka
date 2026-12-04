@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ВЯЗКА</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#ffffff; --card:#ffffff; --text:#0f0f0f; --muted:#8e8e93;
+    --line:#ececec; --accent:#111111; --chip:#f2f2f7; --chip-on:#0f0f0f;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  body{padding-bottom:76px}
+  .wrap{padding:0 14px}
+
+  /* ── шапка ── */
+  .top{display:flex;align-items:center;gap:10px;padding:14px 0 8px}
+  .avatar{width:40px;height:40px;border-radius:12px;background:#0f0f0f;color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex:0 0 auto}
+  .shopname{font-size:17px;font-weight:700;line-height:1.1}
+  .sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+  /* ── поиск ── */
+  .search{position:relative;margin:8px 0 12px}
+  .search input{width:100%;height:38px;border:none;background:var(--chip);border-radius:11px;
+    padding:0 12px 0 34px;font-size:15px;color:var(--text);outline:none}
+  .search svg{position:absolute;left:11px;top:11px;opacity:.4}
+
+  /* ── чипсы ── */
+  .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;padding:7px 14px;border-radius:20px;background:var(--chip);
+    font-size:14px;font-weight:500;color:var(--text);border:none;white-space:nowrap}
+  .chip.on{background:var(--chip-on);color:#fff}
+
+  /* ── сетка ── */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    display:flex;flex-direction:column}
+  .thumb{position:relative;aspect-ratio:3/4;background:linear-gradient(135deg,#f4f4f4,#e9e9e9);
+    display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb .ph{font-size:12px;color:#b0b0b0;text-align:center;padding:8px;line-height:1.35}
+  .mono{font-size:30px;font-weight:800;color:#cfcfcf;letter-spacing:1px;font-family:Georgia,'Times New Roman',serif;font-style:italic}
+  .heart{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;
+    background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;
+    font-size:13px;border:none;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .badge{position:absolute;top:8px;left:8px;background:#0f0f0f;color:#fff;font-size:10px;
+    font-weight:700;padding:3px 7px;border-radius:6px;letter-spacing:.4px}
+  .meta{padding:9px 10px 11px}
+  .name{font-size:13px;line-height:1.3;color:var(--muted);height:34px;overflow:hidden;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .price{font-size:15px;font-weight:700;margin-top:6px}
+
+  /* ── пусто ── */
+  .empty{text-align:center;padding:60px 20px;color:var(--muted);font-size:15px;line-height:1.5}
+
+  /* ── низ ── */
+  .nav{position:fixed;left:0;right:0;bottom:0;height:66px;background:rgba(255,255,255,.96);
+    backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;z-index:40}
+  .nav button{flex:1;background:none;border:none;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--muted);position:relative}
+  .nav button.on{color:var(--accent)}
+  .nav svg{width:22px;height:22px}
+  .dot{position:absolute;top:8px;right:calc(50% - 18px);min-width:16px;height:16px;
+    background:#ff3b30;color:#fff;border-radius:8px;font-size:10px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;padding:0 4px}
+
+  /* ── корзина ── */
+  .citem{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .citem .th{width:64px;height:82px;border-radius:10px;overflow:hidden;flex:0 0 auto;
+    background:linear-gradient(135deg,#f4f4f4,#e9e9e9)}
+  .citem .th img{width:100%;height:100%;object-fit:cover}
+  .citem .inf{flex:1;min-width:0}
+  .citem .t{font-size:14px;font-weight:600;line-height:1.25;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .citem .s{font-size:12px;color:var(--muted);margin-top:3px}
+  .qty{display:flex;align-items:center;gap:14px;margin-top:8px}
+  .qty button{width:26px;height:26px;border-radius:8px;border:none;background:var(--chip);
+    font-size:16px;line-height:1;color:var(--text)}
+  .qty span{font-size:14px;min-width:14px;text-align:center}
+  .rm{background:none;border:none;color:var(--muted);font-size:18px;padding:0 4px;align-self:flex-start}
+
+  .total{position:fixed;left:0;right:0;bottom:66px;background:#fff;border-top:1px solid var(--line);
+    padding:12px 14px 14px;z-index:39}
+  .trow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .trow .l{font-size:15px;color:#0f0f0f}
+  .trow .v{font-size:19px;font-weight:800}
+  .cta{width:100%;height:48px;border:none;border-radius:12px;background:var(--accent);color:#fff;
+    font-size:16px;font-weight:600}
+  .cta:disabled{background:#c9c9ce}
+
+  /* ── карточка товара ── */
+  .sheet{position:fixed;inset:0;background:#fff;z-index:60;display:none;overflow-y:auto;padding-bottom:100px}
+  .sheet.open{display:block}
+  .sheet .close{position:fixed;top:14px;left:14px;width:34px;height:34px;border-radius:50%;
+    border:none;background:rgba(255,255,255,.95);font-size:18px;box-shadow:0 1px 6px rgba(0,0,0,.15);z-index:61}
+  .bigimg{width:100%;aspect-ratio:3/4;background:linear-gradient(135deg,#f4f4f4,#e9e9e9);
+    display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .bigimg img{width:100%;height:100%;object-fit:cover}
+  .dbody{padding:16px 14px}
+  .dname{font-size:20px;font-weight:700;line-height:1.25}
+  .dprice{font-size:24px;font-weight:800;margin:10px 0 14px}
+  .row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line);
+    font-size:14px}
+  .row .k{color:var(--muted)}
+  .ddescr{font-size:14px;line-height:1.5;margin-top:14px;color:#333;white-space:pre-wrap}
+  .buybar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px;background:#fff;
+    border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="top">
+    <div class="avatar" id="ava">В</div>
+    <div>
+      <div class="shopname" id="shopname">Магазин</div>
+      <div class="sub" id="shopsub">секонд-хенд</div>
+    </div>
+  </div>
+
+  <div class="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+    </svg>
+    <input id="q" placeholder="Поиск товаров" autocomplete="off">
+  </div>
+
+  <div class="chips" id="chips"></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">Ничего не нашлось</div>
+</div>
+
+<!-- карточка товара -->
+<div class="sheet" id="sheet">
+  <button class="close" onclick="closeSheet()">✕</button>
+  <div class="bigimg" id="sImg"></div>
+  <div class="dbody">
+    <div class="dname" id="sName"></div>
+    <div class="dprice" id="sPrice"></div>
+    <div id="sRows"></div>
+    <div class="ddescr" id="sDescr"></div>
+  </div>
+  <div class="buybar">
+    <button class="cta" id="sBuy" onclick="addFromSheet()">В корзину</button>
+  </div>
+</div>
+
+<!-- корзина -->
+<div id="cartView" style="display:none" class="wrap">
+  <div style="font-size:22px;font-weight:800;padding:16px 0 6px">Корзина</div>
+  <div id="cartList"></div>
+  <div id="cartEmpty" class="empty" style="display:none">Пока пусто.<br>Загляни в каталог</div>
+</div>
+
+<!-- профиль -->
+<div id="profView" style="display:none" class="wrap">
+  <div style="font-size:22px;font-weight:800;padding:16px 0 14px">Профиль</div>
+  <div class="row"><span class="k">Магазин</span><span id="pShop">—</span></div>
+  <div class="row"><span class="k">Товаров</span><span id="pCount">—</span></div>
+  <div class="row"><span class="k">В корзине</span><span id="pCart">—</span></div>
+  <div style="margin-top:18px;font-size:13px;color:var(--muted);line-height:1.5">
+    Оплата после подтверждения заказа.<br>Продавец свяжется для уточнения деталей.
+  </div>
+</div>
+
+<div class="total" id="totalBar" style="display:none">
+  <div class="trow"><span class="l">Итого</span><span class="v" id="totalSum">0 ₽</span></div>
+  <button class="cta" id="checkout" onclick="checkout()">Оформить заказ</button>
+</div>
+
+<nav class="nav">
+  <button class="on" data-v="catalog" onclick="go('catalog')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+      <rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5.5A2.5 2.5 0 0110.5 3h3A2.5 2.5 0 0116 5.5V7"/>
+    </svg>Каталог</button>
+  <button data-v="cart" onclick="go('cart')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+      <path d="M4 5h2l2.2 10.5a2 2 0 002 1.6h7.2a2 2 0 002-1.6L21 8H6.5"/>
+      <circle cx="10" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/>
+    </svg>Корзина<span class="dot" id="cartDot" style="display:none">0</span></button>
+  <button data-v="profile" onclick="go('profile')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+      <circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"/>
+    </svg>Профиль</button>
+</nav>
+
+<script>
+const CATALOG = {"shop": "ВЯЗКА", "subtitle": "секонд-хенд с нотами винтажа", "categories": ["Harley-Davidson", "Champion", "Adidas", "Nike"], "items": [{"id": 1, "title": "Худи Harley-Davidson Colorblock", "brand": "Harley-Davidson", "size": "XS", "cond": "отличное", "price": 1900, "descr": "Зип-худи с вышивкой лого и гоночными полосами.\nПлотный хлопок, США.", "photo": "", "cat": "Harley-Davidson", "status": "active", "fresh": true}, {"id": 2, "title": "Худи Champion Liberty University", "brand": "Champion", "size": "S", "cond": "отличное", "price": 1900, "descr": "Графичный принт, тяжёлый трикотаж.\nКлассика американского кампуса.", "photo": "", "cat": "Champion", "status": "active", "fresh": true}, {"id": 3, "title": "Свитшот Adidas Indiana Basketball", "brand": "Adidas", "size": "XL", "cond": "отличное", "price": 1800, "descr": "Made in USA. Красный трикотаж, вышивка.\nРазмер свободный.", "photo": "", "cat": "Adidas", "status": "active", "fresh": true}, {"id": 4, "title": "Футболка Nike NFL Green Bay Packers", "brand": "Nike", "size": "L", "cond": "хорошее", "price": 1500, "descr": "Salute to Service, Dri-FIT.\nНебольшая потёртость на вороте — на фото.", "photo": "", "cat": "Nike", "status": "active", "fresh": false}]};
+</script>
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); try{ tg.setHeaderColor('#ffffff'); tg.setBackgroundColor('#ffffff'); }catch(e){} }
+
+let ITEMS = [], FILTER = 'all', CART = {}, OPEN_ID = null;
+const $ = s => document.querySelector(s);
+const money = v => v.toLocaleString('ru-RU') + ' ₽';
+
+/* ── загрузка каталога ── */
+async function loadCatalog(){
+  try{
+    const d = CATALOG;
+    ITEMS = d.items || [];
+    $('#shopname').textContent = d.shop || 'ВЯЗКА';
+    $('#shopsub').textContent = d.subtitle || 'секонд-хенд с нотами винтажа';
+    $('#ava').textContent = (d.shop || 'М')[0].toUpperCase();
+    $('#pShop').textContent = d.shop || '—';
+    $('#pCount').textContent = ITEMS.length;
+    buildChips(d.categories || []);
+  }catch(e){
+    $('#grid').innerHTML = '<div class="empty" style="grid-column:1/-1">Каталог не загрузился.<br>Проверь catalog.json</div>';
+    return;
+  }
+  render();
+  restoreCart();
+}
+
+function buildChips(cats){
+  const box = $('#chips');
+  const list = [{k:'all', n:'Все'}, {k:'new', n:'Новинки'}, ...cats.map(c => ({k:c, n:c}))];
+  box.innerHTML = list.map((c,i) =>
+    `<button class="chip ${i===0?'on':''}" data-k="${c.k}" onclick="setFilter('${c.k}',this)">${c.n}</button>`
+  ).join('');
+}
+
+function setFilter(k, el){
+  FILTER = k;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+  render();
+}
+
+function visible(){
+  const q = $('#q').value.trim().toLowerCase();
+  let arr = ITEMS.filter(i => i.status !== 'sold');
+  if (FILTER === 'new') arr = arr.slice(0, 8);
+  else if (FILTER !== 'all') arr = arr.filter(i => (i.cat || i.brand || '') === FILTER);
+  if (q) arr = arr.filter(i =>
+    (i.title + ' ' + (i.brand||'') + ' ' + (i.size||'')).toLowerCase().includes(q));
+  return arr;
+}
+
+function render(){
+  const arr = visible();
+  $('#empty').style.display = arr.length ? 'none' : 'block';
+  $('#grid').innerHTML = arr.map(i => `
+    <div class="card" onclick="openSheet(${i.id})">
+      <div class="thumb">
+        ${i.photo ? `<img src="${i.photo}" loading="lazy" alt="">`
+                  : `<div class="ph mono">${(i.brand||i.title||'?').slice(0,2).toUpperCase()}</div>`}
+        ${i.fresh ? '<span class="badge">NEW</span>' : ''}
+        <button class="heart" onclick="event.stopPropagation()">♡</button>
+      </div>
+      <div class="meta">
+        <div class="name">${esc(i.title)}</div>
+        <div class="price">${money(i.price)}</div>
+      </div>
+    </div>`).join('');
+}
+
+function esc(s){ return String(s||'').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
+
+/* ── карточка товара ── */
+function openSheet(id){
+  const i = ITEMS.find(x => x.id === id); if (!i) return;
+  OPEN_ID = id;
+  $('#sImg').innerHTML = i.photo
+    ? `<img src="${i.photo}" alt="">`
+    : `<div class="ph mono" style="font-size:54px">${(i.brand||i.title||'?').slice(0,2).toUpperCase()}</div>`;
+  $('#sName').textContent = i.title;
+  $('#sPrice').textContent = money(i.price);
+  const rows = [];
+  if (i.brand) rows.push(['Бренд', i.brand]);
+  if (i.size) rows.push(['Размер', i.size]);
+  if (i.cond) rows.push(['Состояние', i.cond]);
+  rows.push(['Наличие', 'В наличии']);
+  $('#sRows').innerHTML = rows.map(r =>
+    `<div class="row"><span class="k">${r[0]}</span><span>${esc(r[1])}</span></div>`).join('');
+  $('#sDescr').textContent = i.descr || '';
+  $('#sheet').classList.add('open');
+  if (tg) tg.BackButton.show(), tg.BackButton.onClick(closeSheet);
+}
+function closeSheet(){
+  $('#sheet').classList.remove('open');
+  OPEN_ID = null;
+  if (tg) tg.BackButton.hide();
+}
+function addFromSheet(){
+  if (OPEN_ID) addToCart(OPEN_ID);
+}
+
+/* ── корзина ── */
+function addToCart(id){
+  CART[id] = (CART[id] || 0) + 1;
+  saveCart(); updateBadge();
+  if (tg) tg.HapticFeedback?.impactOccurred('light');
+  if (OPEN_ID) closeSheet();
+  go('cart');
+}
+function setQty(id, d){
+  CART[id] = (CART[id] || 0) + d;
+  if (CART[id] <= 0) delete CART[id];
+  saveCart(); updateBadge(); renderCart();
+}
+function removeItem(id){
+  delete CART[id];
+  saveCart(); updateBadge(); renderCart();
+}
+function cartCount(){ return Object.values(CART).reduce((a,b)=>a+b,0); }
+function cartSum(){
+  return Object.entries(CART).reduce((s,[id,n]) => {
+    const i = ITEMS.find(x => x.id === +id);
+    return s + (i ? i.price * n : 0);
+  }, 0);
+}
+function updateBadge(){
+  const n = cartCount(), d = $('#cartDot');
+  d.style.display = n ? 'flex' : 'none';
+  d.textContent = n;
+  $('#pCart').textContent = n;
+}
+function renderCart(){
+  const list = $('#cartList'), empty = $('#cartEmpty'), bar = $('#totalBar');
+  const ids = Object.keys(CART);
+  if (!ids.length){
+    list.innerHTML = ''; empty.style.display = 'block'; bar.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none'; bar.style.display = 'block';
+  list.innerHTML = ids.map(id => {
+    const i = ITEMS.find(x => x.id === +id); if (!i) return '';
+    return `<div class="citem">
+      <div class="th">${i.photo ? `<img src="${i.photo}" alt="">` : ''}</div>
+      <div class="inf">
+        <div class="t">${esc(i.title)}</div>
+        <div class="s">${esc(i.size||'')}</div>
+        <div class="qty">
+          <button onclick="setQty(${id},-1)">−</button>
+          <span>${CART[id]}</span>
+          <button onclick="setQty(${id},1)">+</button>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <button class="rm" onclick="removeItem(${id})">✕</button>
+        <div style="font-weight:700;font-size:14px;margin-top:14px">${money(i.price * CART[id])}</div>
+      </div>
+    </div>`;
+  }).join('');
+  $('#totalSum').textContent = money(cartSum());
+}
+
+function saveCart(){
+  try{ localStorage.setItem('vyazka_cart', JSON.stringify(CART)); }catch(e){}
+}
+function restoreCart(){
+  try{
+    const s = localStorage.getItem('vyazka_cart');
+    if (s) CART = JSON.parse(s);
+  }catch(e){ CART = {}; }
+  updateBadge(); renderCart();
+}
+
+/* ── оформление ── */
+function checkout(){
+  const items = Object.entries(CART).map(([id,n]) => {
+    const i = ITEMS.find(x => x.id === +id);
+    return { id:+id, title:i.title, size:i.size||'', price:i.price, qty:n };
+  });
+  const payload = { action:'order', total: cartSum(), items };
+  const json = JSON.stringify(payload);
+
+  if (tg && tg.sendData){
+    tg.sendData(json);          // уйдёт боту как web_app_data
+  } else {
+    alert('Открой внутри Telegram, чтобы оформить заказ.');
+  }
+}
+
+/* ── навигация ── */
+function go(view){
+  document.querySelectorAll('.nav button').forEach(b =>
+    b.classList.toggle('on', b.dataset.v === view));
+  $('#grid').style.display   = view === 'catalog' ? 'grid' : 'none';
+  $('#empty').style.display  = 'none';
+  $('#chips').style.display  = view === 'catalog' ? 'flex' : 'none';
+  document.querySelector('.search').style.display = view === 'catalog' ? 'block' : 'none';
+  $('#cartView').style.display = view === 'cart' ? 'block' : 'none';
+  $('#profView').style.display = view === 'profile' ? 'block' : 'none';
+  $('#totalBar').style.display = view === 'cart' && cartCount() ? 'block' : 'none';
+  if (view === 'cart') renderCart();
+  if (view === 'catalog') render();
+}
+
+$('#q').addEventListener('input', render);
+
+loadCatalog();
+</script>
+</body>
+</html>
