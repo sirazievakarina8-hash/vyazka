@@ -51,6 +51,8 @@
   .ord .om{font-size:12px;color:#333;line-height:1.45;white-space:pre-wrap;
     word-break:break-word}
   .ord .ow{font-size:11px;color:var(--muted);margin-top:5px}
+  .ordbtn{margin-top:7px;height:28px;padding:0 11px;border-radius:7px;border:none;
+    background:#0f0f0f;color:#fff;font-size:11px;font-weight:600;font-family:inherit}
   .ord .ox{background:none;border:none;color:var(--muted);font-size:15px;
     padding:0;align-self:flex-start;height:auto;width:22px}
 
@@ -198,14 +200,17 @@ const NT_TOPIC = 'vyazka-47fqpjvfgndi0rurwdrq';
 const NT_URL   = 'https://ntfy.sh';
 const BELL_KEY = 'vyazka_bell';       // включены ли уведомления
 const FEED_KEY = 'vyazka_feed';       // лента заказов (последние 50)
+const DONE_KEY = 'vyazka_orders_done'; // id заказов, уже уведённых в архив
 
 /* ═══════════ состояние ═══════════ */
 let TOKEN = '';
 let SOLD  = {};      // id -> iso
+let RETURNED = [];   // [{id, at}] — что админ вернул в продажу
 let ITEMS = [];
 let SHA   = null;    // для обновления файла в GitHub
 let TAB   = 'all';   // all | active | arch
 let ORDERS = [];     // заказы из уведомлений
+let DONE   = {};     // id заказа -> true (вещи уже в архиве)
 let ESE     = null;  // поток ntfy
 let BELL    = false; // уведомления включены
 
@@ -270,6 +275,7 @@ async function loadState(){
 
   SOLD = {};
   (data.sold || []).forEach(s => { SOLD[s.id] = s.at; });
+  RETURNED = data.returned || [];
 
   // каталог из index.html
   const idx = await gh(`contents/index.html?ref=${BRANCH}` + '&t=' + Date.now());
@@ -283,6 +289,7 @@ async function loadState(){
 async function saveState(msg){
   const body = {
     sold: Object.entries(SOLD).map(([id, at]) => ({ id: +id, at })),
+    returned: RETURNED,
     updated: new Date().toISOString()
   };
   await gh(`contents/${FILE}`, {
@@ -403,6 +410,11 @@ function receiveOrder(d){
   playDing();
   renderFeed();
   toast('Новый заказ: ' + ord.title);
+
+  // сразу убираем вещи из продажи — чтобы их не купили второй раз
+  applyOrder(ord, true).then(ok => {
+    if (ok) render();
+  });
 }
 
 function saveFeed(){
@@ -476,6 +488,73 @@ function playDing(){
   }catch(e){}
 }
 
+/* ═══════════ автоперевод заказа в архив ═══════════ */
+// Из текста заказа вытаскиваем артикулы: «• ВЯЗ-003 Худи … ×1 — 1 900 ₽»
+function parseSkus(msg){
+  const m = String(msg || '').match(/ВЯЗ[-\s]?\d{1,4}/gi) || [];
+  return [...new Set(m.map(s => s.toUpperCase().replace(/[\s]/g, '-')))];
+}
+
+function orderItems(ord){
+  const skus = parseSkus(ord.message);
+  return ITEMS.filter(i => skus.includes(String(i.sku || '').toUpperCase()));
+}
+
+// Уводим вещи заказа в архив. Тихо, если админ не залогинен — тогда
+// заказ останется «в ожидании» и применится при следующем входе.
+async function applyOrder(ord, quiet){
+  if (DONE[ord.id]) return true;
+  if (!TOKEN || !SHA){ return false; }   // не залогинен — позже
+
+  const items = orderItems(ord);
+  if (!items.length){ return false; }    // архив ещё не загружен
+
+  const at = new Date(ord.at || Date.now()).toISOString();
+  const before = {};
+  items.forEach(i => { before[i.id] = SOLD[i.id]; SOLD[i.id] = at; });
+  render();
+
+  try{
+    await saveState(`Заказ → архив: ${items.map(i => i.sku).join(', ')}`);
+    DONE[ord.id] = true;
+    saveDone();
+    renderFeed();
+    if (!quiet) toast(`В архив: ${items.length} поз. по заказу`);
+    return true;
+  }catch(e){
+    // откат, если GitHub не принял
+    items.forEach(i => {
+      if (before[i.id]) SOLD[i.id] = before[i.id]; else delete SOLD[i.id];
+    });
+    render();
+    toast('Не удалось убрать в архив: ' + e.message, true);
+    return false;
+  }
+}
+
+function saveDone(){
+  try{ localStorage.setItem(DONE_KEY, JSON.stringify(DONE)); }catch(e){}
+}
+function loadDone(){
+  try{
+    const s = localStorage.getItem(DONE_KEY);
+    if (s) DONE = JSON.parse(s) || {};
+  }catch(e){ DONE = {}; }
+}
+
+// применить все неприменённые заказы (после входа в админку)
+async function applyPending(){
+  let n = 0;
+  for (const o of [...ORDERS].reverse()){        // от старых к новым
+    if (DONE[o.id]) continue;
+    const ok = await applyOrder(o, true);
+    if (ok) n++;
+  }
+  if (n) toast(`Заказов уведено в архив: ${n}`);
+  render();
+  renderFeed();
+}
+
 /* ── лента заказов ── */
 function renderFeed(){
   const box = $('#feed');
@@ -493,16 +572,33 @@ function renderFeed(){
         ? d.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})
         : d.toLocaleDateString('ru-RU', {day:'numeric', month:'short'}) + ' ' +
           d.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
-      return `<div class="ord ${fresh ? 'fresh' : ''}">
-        <div class="oi">${fresh ? '🛒' : '📦'}</div>
+      const done = !!DONE[o.id];
+      const cnt  = orderItems(o).length;
+      const stat = done
+        ? `<div class="ow" style="color:#0a7d3f;font-weight:600">✓ в архиве · ${cnt} поз.</div>`
+        : (cnt
+            ? `<div class="ow" style="color:#b8860b;font-weight:600">ждёт архива · ${cnt} поз.</div>`
+            : `<div class="ow">артикулы не распознаны</div>`);
+
+      return `<div class="ord ${fresh && !done ? 'fresh' : ''}">
+        <div class="oi">${done ? '📦' : '🛒'}</div>
         <div class="ob">
           <div class="ot">${o.title}</div>
           <div class="om">${o.message.replace(/</g,'&lt;')}</div>
           <div class="ow">${when}</div>
+          ${stat}
+          ${!done && cnt ? `<button class="ordbtn" onclick="applyOrderById('${o.id}')">Убрать в архив</button>` : ''}
         </div>
         <button class="ox" onclick="dropOrder('${o.id}')">✕</button>
       </div>`;
     }).join('');
+}
+
+async function applyOrderById(id){
+  const o = ORDERS.find(x => x.id === id);
+  if (!o) return;
+  const ok = await applyOrder(o, false);
+  if (ok){ renderFeed(); render(); }
 }
 
 function dropOrder(id){
@@ -631,6 +727,7 @@ async function markSold(id){
       'Вещь уйдёт из каталога в архив на 7 дней.')) return;
 
   SOLD[id] = new Date().toISOString();
+  RETURNED = RETURNED.filter(r => r.id !== +id);   // новая продажа отменяет возврат
   render();
   try{
     await saveState(`Продано: ${it.title}`);
@@ -644,13 +741,21 @@ async function markSold(id){
 
 async function undo(id){
   const it = ITEMS.find(x => x.id === id);
+  const was = SOLD[id];
+
   delete SOLD[id];
+  // метка возврата: витрина по ней снимает блокировку у покупателя
+  RETURNED = RETURNED.filter(r => r.id !== id);
+  RETURNED.push({ id: +id, at: new Date().toISOString() });
+  RETURNED = RETURNED.slice(-200);
+
   render();
   try{
     await saveState(`Возврат в продажу: ${it ? it.title : id}`);
-    toast('Возвращено в каталог.');
+    toast('Возвращено в каталог. Покупатель снова увидит вещь.');
   }catch(e){
-    SOLD[id] = new Date().toISOString();
+    if (was) SOLD[id] = was;
+    RETURNED = RETURNED.filter(r => r.id !== id);
     render();
     toast('Не сохранилось: ' + e.message, true);
   }
@@ -673,6 +778,8 @@ async function boot(){
     $('#loginBox').classList.add('hidden');
     $('#main').classList.remove('hidden');
     render();
+    loadDone();
+    applyPending();          // доводим заказы, пришедшие пока админка была закрыта
   }catch(e){
     const msg = String(e.message || e);
     $('#loginBox').classList.remove('hidden');

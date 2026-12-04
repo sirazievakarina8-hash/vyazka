@@ -1,0 +1,58 @@
+name: Заказы → архив
+
+# Каждые 5 минут проверяем канал: если пришёл заказ, вещи уходят в архив
+# на 7 дней. Работает без открытой админки и без включённого телефона.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:        # можно запустить вручную из вкладки Actions
+
+permissions:
+  contents: write
+
+# два прогона подряд не нужны
+concurrency:
+  group: orders
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # берём самые свежие данные: админка могла записать своё
+      - name: Подтянуть последние изменения
+        run: |
+          git config user.name  "VYAZKA bot"
+          git config user.email "bot@vyazka.ru"
+          git pull --rebase origin main || true
+
+      - name: Забрать заказы и увести в архив
+        run: python scripts/apply_orders.py
+
+      - name: Закоммитить изменения
+        run: |
+          if git diff --quiet; then
+            echo "изменений нет"
+            exit 0
+          fi
+          git add data/sold.json data/orders_seen.json
+          git commit -m "Заказ → архив: вещи скрыты из продажи на 7 дней"
+          # если кто-то успел запушить — перечитываем и повторяем
+          for i in 1 2 3; do
+            git pull --rebase origin main || true
+            if git push origin main; then
+              echo "запушено"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "не удалось запушить"; exit 1

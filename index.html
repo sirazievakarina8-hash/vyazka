@@ -328,8 +328,22 @@ let ITEMS = [], FILTER = 'all', CART = {}, OPEN_ID = null;
 /* ─────────── архив проданного ─────────── */
 const ARCHIVE_DAYS = 7;          // сколько дней вещь висит в архиве
 let SOLD = {};                   // id -> ISO-дата продажи
+let MINE = {};                   // id -> ISO: заказано ЭТИМ покупателем (ждёт подтверждения)
+
+const MINE_KEY = 'vyazka_my_orders';
+
+function saveMine(){
+  try{ localStorage.setItem(MINE_KEY, JSON.stringify(MINE)); }catch(e){}
+}
+function loadMine(){
+  try{
+    const s = localStorage.getItem(MINE_KEY);
+    if (s) MINE = JSON.parse(s) || {};
+  }catch(e){ MINE = {}; }
+}
 
 function soldAt(id){ return SOLD[id] || null; }
+function isMine(id){ return !!MINE[id]; }
 function isSold(i){ return !!SOLD[i.id] || i.status === 'sold'; }
 
 function daysLeft(iso){
@@ -348,9 +362,23 @@ async function loadSold(){
     const d = await r.json();
     SOLD = {};
     (d.sold || []).forEach(s => { SOLD[s.id] = s.at; });
+
+    // админ вернул вещь в продажу — снимаем блокировку у покупателя
+    let changed = false;
+    (d.returned || []).forEach(r => {
+      const mineAt = MINE[r.id];
+      if (mineAt && new Date(r.at) >= new Date(mineAt)){
+        delete MINE[r.id];
+        changed = true;
+      }
+    });
+    if (changed) saveMine();
   }catch(e){
     console.warn('архив не загрузился', e);
   }
+
+  // свои заказы тоже прячем — даже если продавец ещё не подтвердил
+  Object.entries(MINE).forEach(([id, at]) => { if (!SOLD[id]) SOLD[id] = at; });
 }
 
 /* ВАЖНО: запись о продаже хранится в data/sold.json НАВСЕГДА.
@@ -369,6 +397,7 @@ const money = v => v.toLocaleString('ru-RU') + ' ₽';
 
 /* ── загрузка каталога ── */
 async function loadCatalog(){
+  loadMine();
   await loadSold();
   try{
     const d = CATALOG;
@@ -843,7 +872,16 @@ function checkout(){
     console.warn('Telegram sendData недоступен:', e && e.message);
   }
 
-  // 3. экран благодарности — показываем ВСЕГДА, что бы ни случилось выше
+  // 3. вещи сразу исчезают у ЭТОГО покупателя:
+  //    кто-то мог успеть купить раньше — второй раз он их не увидит и не закажет
+  const now = new Date().toISOString();
+  payload.items.forEach(it => {
+    MINE[it.id] = now;
+    if (!SOLD[it.id]) SOLD[it.id] = now;
+  });
+  saveMine();
+
+  // 4. экран благодарности — показываем ВСЕГДА, что бы ни случилось выше
   setTimeout(() => {
     if (btn){ btn.disabled = false; btn.textContent = 'Оформить заказ'; }
     showThanks(payload, { tgOk, pushOk });
@@ -904,12 +942,22 @@ function renderArchive(){
     const when = new Date(iso).toLocaleDateString('ru-RU', {day:'numeric', month:'short'});
     const ph = (i.photos && i.photos[0]) || i.photo || '';
     const warn = left <= 2;
+    const mine = isMine(i.id);
+
+    // свой заказ показываем как «заказано», а не «продан»
+    const sub = mine
+      ? `Заказано ${when} · ${money(i.price)}`
+      : `Продан ${when} · ${money(i.price)}`;
+    const tail = mine
+      ? `<div class="left" style="color:#0a7d3f">ждёт подтверждения продавца</div>`
+      : `<div class="left ${warn?'warn':''}">${left === 0 ? 'удаляется сегодня' : 'удалится через ' + left + ' дн.'}</div>`;
+
     return `<div class="aitem" onclick="openSheet(${i.id})">
       <div class="ath">${ph ? `<img src="${ph}" alt="" onerror="this.remove()">` : ''}</div>
       <div style="flex:1;min-width:0">
         <div class="t">${esc(i.title)}</div>
-        <div class="s">Продан ${when} · ${money(i.price)}</div>
-        <div class="left ${warn?'warn':''}">${left === 0 ? 'удаляется сегодня' : 'удалится через ' + left + ' дн.'}</div>
+        <div class="s">${sub}</div>
+        ${tail}
       </div>
     </div>`;
   }).join('');
