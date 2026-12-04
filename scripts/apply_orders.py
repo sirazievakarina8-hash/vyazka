@@ -15,6 +15,10 @@ SOLD_PATH  = "data/sold.json"
 SEEN_PATH  = "data/orders_seen.json"
 ARCHIVE_DAYS = 7
 
+# Всё, что пришло в канал РАНЬШЕ этой даты — тестовые сообщения при настройке.
+# Игнорируем навсегда, чтобы тесты не уводили реальные вещи в архив.
+GO_LIVE = datetime(2026, 12, 4, 23, 15, 0, tzinfo=timezone.utc)
+
 SKU_RE = re.compile(r"ВЯЗ[-\s]?(\d{1,4})", re.IGNORECASE)
 
 
@@ -82,8 +86,16 @@ def main():
 
         # время заказа: ntfy отдаёт unix-время
         ts = o.get("time")
-        at = (datetime.fromtimestamp(ts, tz=timezone.utc).isoformat().replace("+00:00", "Z")
-              if ts else datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+        when = (datetime.fromtimestamp(ts, tz=timezone.utc) if ts
+                else datetime.now(timezone.utc))
+
+        # отсечка: тестовые сообщения до запуска не считаем продажами
+        if when < GO_LIVE:
+            seen["seen"][oid] = {"at": "pre-launch", "ids": [],
+                                 "title": o.get("title"), "note": "до запуска"}
+            continue
+
+        at = when.isoformat().replace("+00:00", "Z")
 
         ids = parse_sku(o.get("title") or "", o.get("message") or "")
         seen["seen"][oid] = {"at": at, "ids": ids, "title": o.get("title")}
