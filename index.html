@@ -20,7 +20,7 @@
   html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
     -webkit-font-smoothing:antialiased}
-  body{padding-bottom:76px}
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   .wrap{padding:0 14px}
 
   /* ── шапка ── */
@@ -105,7 +105,8 @@
   .empty{text-align:center;padding:60px 20px;color:var(--muted);font-size:15px;line-height:1.5}
 
   /* ── низ ── */
-  .nav{position:fixed;left:0;right:0;bottom:0;height:66px;background:rgba(255,255,255,.96);
+  .nav{position:fixed;left:0;right:0;bottom:0;height:calc(66px + env(safe-area-inset-bottom));
+    padding-bottom:env(safe-area-inset-bottom);background:rgba(255,255,255,.96);
     backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;z-index:40}
   .nav button{flex:1;background:none;border:none;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--muted);position:relative}
@@ -157,13 +158,15 @@
   .qty span{font-size:14px;min-width:14px;text-align:center}
   .rm{background:none;border:none;color:var(--muted);font-size:18px;padding:0 4px;align-self:flex-start}
 
-  .total{position:fixed;left:0;right:0;bottom:66px;background:#fff;border-top:1px solid var(--line);
-    padding:12px 14px 14px;z-index:39}
+  .total{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));
+    background:#fff;border-top:1px solid var(--line);
+    padding:12px 14px 14px;z-index:41}
   .trow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
   .trow .l{font-size:15px;color:#0f0f0f}
   .trow .v{font-size:19px;font-weight:800}
   .cta{width:100%;height:48px;border:none;border-radius:12px;background:var(--accent);color:#fff;
-    font-size:16px;font-weight:600}
+    font-size:16px;font-weight:600;font-family:inherit;cursor:pointer;
+    -webkit-appearance:none;touch-action:manipulation;position:relative;z-index:42}
   .cta:disabled{background:#c9c9ce}
 
   /* ── карточка товара ── */
@@ -294,7 +297,7 @@
 
 <div class="total" id="totalBar" style="display:none">
   <div class="trow"><span class="l">Итого</span><span class="v" id="totalSum">0 ₽</span></div>
-  <button class="cta" id="checkout" onclick="checkout()">Оформить заказ</button>
+  <button class="cta" id="checkout" type="button" onclick="checkout()">Оформить заказ</button>
 </div>
 
 <nav class="nav">
@@ -787,7 +790,7 @@ async function notifySeller(order){
   const msg = lines.join('\n') + '\n\nИтого: ' + money(order.total);
 
   try{
-    await fetch(NT.url, {
+    const r = await fetch(NT.url, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
@@ -798,8 +801,10 @@ async function notifySeller(order){
         tags: ['shopping_cart']
       })
     });
+    return r.ok;
   }catch(e){
     console.warn('уведомление не ушло', e);
+    return false;
   }
 }
 
@@ -813,20 +818,40 @@ function checkout(){
   const payload = { action:'order', total: cartSum(), items };
   const json = JSON.stringify(payload);
 
-  // 1. пуш продавцу — на телефон и на рабочий стол
-  notifySeller(payload);
+  const btn = $('#checkout');
+  if (btn && btn.disabled) return;
+  if (btn){ btn.disabled = true; btn.textContent = 'Отправляю…'; }
 
-  // 2. боту, если открыто в Telegram
-  if (tg && tg.sendData){
-    tg.sendData(json);
+  // 1. пуш продавцу — не ждём ответа, чтобы кнопка не «висела»
+  let pushOk = false;
+  Promise.resolve()
+    .then(() => notifySeller(payload))
+    .then(ok => { pushOk = !!ok; })
+    .catch(() => {});
+
+  // 2. боту, если открыто в Telegram.
+  //    ВАЖНО: в Telegram sendData бросает исключение, если мини-приложение
+  //    открыто не из кнопки бота. Раньше это обрывало всю функцию —
+  //    и покупатель видел, что кнопка «не нажимается».
+  let tgOk = false;
+  try{
+    if (tg && typeof tg.sendData === 'function'){
+      tg.sendData(json);
+      tgOk = true;
+    }
+  }catch(e){
+    console.warn('Telegram sendData недоступен:', e && e.message);
   }
 
-  // 3. экран благодарности и очистка корзины
-  showThanks(payload);
+  // 3. экран благодарности — показываем ВСЕГДА, что бы ни случилось выше
+  setTimeout(() => {
+    if (btn){ btn.disabled = false; btn.textContent = 'Оформить заказ'; }
+    showThanks(payload, { tgOk, pushOk });
+  }, 120);
 }
 
 /* ─────────── заказ отправлен ─────────── */
-function showThanks(order){
+function showThanks(order, status){
   const old = document.getElementById('thanks');
   if (old) old.remove();
 
@@ -844,8 +869,9 @@ function showThanks(order){
       </div>
       <div class="tsum">${money(order.total)}</div>
       <div class="tnote">
-        Продавец получил уведомление и свяжется с тобой.<br>
-        Вещи отложены — их больше не купит кто-то другой.
+        ${(status && (status.pushOk || status.tgOk))
+          ? 'Продавец получил уведомление и свяжется с тобой.<br>Вещи отложены — их больше не купит кто-то другой.'
+          : 'Заказ сохранён. Если продавец не отзовётся в течение часа — напиши ему в Telegram.'}
       </div>
       <button class="tbtn" onclick="finishOrder()">Понятно</button>
     </div>`;
