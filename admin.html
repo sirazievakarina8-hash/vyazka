@@ -18,6 +18,42 @@
 
   .card{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
 
+  /* всплывающий баннер внутри страницы */
+  .pushb{position:fixed;top:10px;left:10px;right:10px;z-index:999;display:flex;gap:11px;
+    align-items:flex-start;background:#0f0f0f;color:#fff;padding:13px 15px;
+    border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);
+    animation:drop .28s ease-out;max-width:560px;margin:0 auto}
+  @keyframes drop{from{transform:translateY(-24px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .pushb div{color:#fff}
+  .pushb div[style*="muted"]{color:#a8a8ad !important}
+
+  .feedHead{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .feedHead button{margin-left:auto;height:26px;font-size:11px;padding:0 10px;
+    border-radius:7px;background:var(--chip);color:var(--text)}
+
+  /* уведомления */
+  .bell{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;
+    background:var(--chip);margin-bottom:10px}
+  .bell.on{background:#eaf7ef}
+  .bellico{font-size:18px;width:26px;text-align:center;flex:0 0 auto}
+  .bellT{font-size:13px;font-weight:600;line-height:1.2}
+  .bellS{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.35}
+  .bellBtn{flex:0 0 auto;height:30px;font-size:12px;padding:0 12px;border-radius:8px;
+    background:#0f0f0f;color:#fff}
+
+  .ord{display:flex;gap:10px;padding:11px 12px;border:1px solid var(--line);
+    border-radius:12px;margin-bottom:8px;background:#fff}
+  .ord.fresh{border-color:#0a7d3f;background:#f6fdf9;animation:pop .3s ease-out}
+  @keyframes pop{from{transform:scale(.97);opacity:0}to{transform:scale(1);opacity:1}}
+  .ord .oi{font-size:19px;flex:0 0 auto;line-height:1.2}
+  .ord .ob{flex:1;min-width:0}
+  .ord .ot{font-size:13px;font-weight:700;line-height:1.3;margin-bottom:3px}
+  .ord .om{font-size:12px;color:#333;line-height:1.45;white-space:pre-wrap;
+    word-break:break-word}
+  .ord .ow{font-size:11px;color:var(--muted);margin-top:5px}
+  .ord .ox{background:none;border:none;color:var(--muted);font-size:15px;
+    padding:0;align-self:flex-start;height:auto;width:22px}
+
   /* поиск */
   .sbox{position:relative;margin-bottom:10px}
   .sbox input{width:100%;height:42px;border:none;background:var(--chip);border-radius:11px;
@@ -108,6 +144,17 @@
       onclick="logout()">Выйти</button>
   </div>
 
+  <div class="bell" id="bellRow">
+    <div class="bellico" id="bellIco">🔔</div>
+    <div style="flex:1;min-width:0">
+      <div class="bellT" id="bellT">Уведомления выключены</div>
+      <div class="bellS" id="bellS">Включи — и заказы будут всплывать на экране</div>
+    </div>
+    <button class="bellBtn" id="bellBtn" onclick="toggleBell()">Включить</button>
+  </div>
+
+  <div id="feed" class="hidden"></div>
+
   <div class="sbox">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000"
       stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -123,6 +170,12 @@
   </div>
 
   <div class="card" id="listBox"></div>
+
+  <div class="arch" id="pushHint" style="display:none">
+    <b>Чтобы заказы всплывали вне вкладки</b> (на рабочем столе Windows или Mac):
+    открой этот сайт в Chrome или Edge, нажми на замок в адресной строке →
+    «Уведомления» → «Разрешить». Браузер спросит сам при включении уведомлений.
+  </div>
 
   <div class="arch">
     Проданная вещь 7 дней висит в архиве на сайте под плашкой «ПРОДАНО»,
@@ -140,12 +193,21 @@ const BRANCH = 'main';
 const FILE   = 'data/sold.json';
 const TOKEN_KEY = 'vyazka_admin_token';
 
+// тот же канал, куда витрина шлёт заказы
+const NT_TOPIC = 'vyazka-47fqpjvfgndi0rurwdrq';
+const NT_URL   = 'https://ntfy.sh';
+const BELL_KEY = 'vyazka_bell';       // включены ли уведомления
+const FEED_KEY = 'vyazka_feed';       // лента заказов (последние 50)
+
 /* ═══════════ состояние ═══════════ */
 let TOKEN = '';
 let SOLD  = {};      // id -> iso
 let ITEMS = [];
 let SHA   = null;    // для обновления файла в GitHub
 let TAB   = 'all';   // all | active | arch
+let ORDERS = [];     // заказы из уведомлений
+let ESE     = null;  // поток ntfy
+let BELL    = false; // уведомления включены
 
 function $(s){ return document.querySelector(s); }
 function money(n){ return n.toLocaleString('ru-RU') + ' ₽'; }
@@ -235,6 +297,231 @@ async function saveState(msg){
   // заново берём SHA — он меняется после каждой записи
   const j = await gh(`contents/${FILE}?ref=${BRANCH}&t=` + Date.now());
   SHA = j.sha;
+}
+
+/* ═══════════ уведомления о заказах ═══════════ */
+function bellEnabled(){ return localStorage.getItem(BELL_KEY) === '1'; }
+
+function paintBell(){
+  const on = BELL;
+  $('#bellRow').classList.toggle('on', on);
+  $('#bellIco').textContent = on ? '🔔' : '🔕';
+  $('#bellT').textContent = on
+    ? 'Уведомления включены'
+    : 'Уведомления выключены';
+  $('#bellS').textContent = on
+    ? 'Заказы всплывают на экране, даже если вкладка свернута'
+    : 'Включи — и заказы будут всплывать на экране';
+  $('#bellBtn').textContent = on ? 'Выключить' : 'Включить';
+}
+
+async function toggleBell(){
+  if (BELL){
+    stopBell();
+    localStorage.setItem(BELL_KEY, '0');
+    BELL = false;
+    paintBell();
+    toast('Уведомления выключены');
+    return;
+  }
+  await startBell();
+}
+
+async function startBell(){
+  // разрешение на системные уведомления (для всплывающих на рабочем столе)
+  if ('Notification' in window && Notification.permission === 'default'){
+    try{ await Notification.requestPermission(); }catch(e){}
+  }
+
+  BELL = true;
+  localStorage.setItem(BELL_KEY, '1');
+  paintBell();
+  connectStream();
+
+  // звук включается только после клика — это требование браузера
+  try{ primeAudio(); }catch(e){}
+
+  if ('Notification' in window && Notification.permission === 'granted'){
+    toast('Готово. Разреши уведомления и от этого сайта — тогда увидишь их вне вкладки.');
+  } else {
+    toast('Уведомления включены, пока открыта эта вкладка.');
+  }
+}
+
+function stopBell(){
+  if (ESE){ try{ ESE.close(); }catch(e){} ESE = null; }
+}
+
+/* поток событий из ntfy */
+function connectStream(){
+  stopBell();
+  const url = `${NT_URL}/${NT_TOPIC}/sse?since=12h`;
+  try{
+    ESE = new EventSource(url);
+  }catch(e){
+    console.warn('поток не открылся', e);
+    return;
+  }
+
+  ESE.onmessage = (ev) => {
+    let d;
+    try{ d = JSON.parse(ev.data); }catch(e){ return; }
+    if (d.event !== 'message') return;
+    // реагируем только на заказы (у них заголовок про заказ)
+    receiveOrder(d);
+  };
+
+  ESE.onerror = () => {
+    // EventSource сам переподключится; просто сообщаем
+    console.warn('поток оборвался, переподключаюсь');
+  };
+}
+
+/* заказ пришёл */
+function receiveOrder(d){
+  const isOrder = /Заказ/i.test(d.title || '') || /Итого:/i.test(d.message || '');
+  if (!isOrder) return;
+
+  // это уже было? (при переподключении ntfy отдаст историю)
+  if (ORDERS.some(o => o.id === d.id)) return;
+
+  const ord = {
+    id: d.id,
+    at: d.time ? d.time * 1000 : Date.now(),
+    title: d.title || 'Заказ',
+    message: d.message || '',
+    total: (d.title || '').match(/([\d\s\u00a0]+)\s*₽/)
+      ? +(d.title.match(/([\d\s\u00a0]+)\s*₽/)[1].replace(/[\s\u00a0]/g, ''))
+      : 0,
+  };
+
+  ORDERS.unshift(ord);
+  ORDERS = ORDERS.slice(0, 50);
+  saveFeed();
+
+  showPopup(ord);
+  playDing();
+  renderFeed();
+  toast('Новый заказ: ' + ord.title);
+}
+
+function saveFeed(){
+  try{ localStorage.setItem(FEED_KEY, JSON.stringify(ORDERS)); }catch(e){}
+}
+function loadFeed(){
+  try{
+    const s = localStorage.getItem(FEED_KEY);
+    if (s) ORDERS = JSON.parse(s) || [];
+  }catch(e){ ORDERS = []; }
+}
+
+/* ── всплывающее на рабочем столе ── */
+function showPopup(ord){
+  const body = ord.message.replace(/\n+/g, ' · ').slice(0, 110);
+  if ('Notification' in window && Notification.permission === 'granted'){
+    try{
+      const n = new Notification(ord.title, {
+        body,
+        icon: 'brand/icon-192.png',
+        tag: ord.id,
+        requireInteraction: true,
+      });
+      n.onclick = () => { window.focus(); n.close(); };
+      return;
+    }catch(e){ /* в мобильных браузерах так нельзя */ }
+  }
+  // запасной путь: баннер внутри подписки
+  inAppBanner(ord);
+}
+
+function inAppBanner(ord){
+  let b = document.getElementById('pushBanner');
+  if (!b){
+    b = document.createElement('div');
+    b.id = 'pushBanner';
+    b.className = 'pushb';
+    b.onclick = () => { b.remove(); location.reload(); };
+    document.body.appendChild(b);
+  }
+  b.innerHTML = `<div style="font-size:20px">🛒</div>
+    <div style="flex:1;min-width:0">
+      <div style="font-weight:700;font-size:14px">${ord.title}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">
+        ${ord.message.replace(/\n+/g, ' · ').slice(0, 80)}</div>
+    </div>`;
+  clearTimeout(window.__pb);
+  window.__pb = setTimeout(() => b.remove(), 12000);
+}
+
+/* ── звук ── */
+let AC = null;
+function primeAudio(){
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === 'suspended') AC.resume();
+}
+function playDing(){
+  try{
+    if (!AC){ primeAudio(); }
+    const now = AC.currentTime;
+    [880, 1175].forEach((f, k) => {
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = 'sine';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0, now + k * 0.14);
+      g.gain.linearRampToValueAtTime(0.22, now + k * 0.14 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + k * 0.14 + 0.26);
+      o.connect(g); g.connect(AC.destination);
+      o.start(now + k * 0.14); o.stop(now + k * 0.14 + 0.3);
+    });
+  }catch(e){}
+}
+
+/* ── лента заказов ── */
+function renderFeed(){
+  const box = $('#feed');
+  if (!box) return;
+  if (!ORDERS.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.classList.remove('hidden');
+
+  const today = new Date().toDateString();
+  box.innerHTML = `<div style="font-size:11px;font-weight:700;text-transform:uppercase;
+      letter-spacing:.5px;color:var(--muted);margin:4px 0 7px">Заказы · ${ORDERS.length}</div>` +
+    ORDERS.map(o => {
+      const d = new Date(o.at);
+      const fresh = (Date.now() - o.at) < 6 * 3600 * 1000;
+      const when = d.toDateString() === today
+        ? d.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})
+        : d.toLocaleDateString('ru-RU', {day:'numeric', month:'short'}) + ' ' +
+          d.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+      return `<div class="ord ${fresh ? 'fresh' : ''}">
+        <div class="oi">${fresh ? '🛒' : '📦'}</div>
+        <div class="ob">
+          <div class="ot">${o.title}</div>
+          <div class="om">${o.message.replace(/</g,'&lt;')}</div>
+          <div class="ow">${when}</div>
+        </div>
+        <button class="ox" onclick="dropOrder('${o.id}')">✕</button>
+      </div>`;
+    }).join('');
+}
+
+function dropOrder(id){
+  ORDERS = ORDERS.filter(o => o.id !== id);
+  saveFeed();
+  renderFeed();
+}
+
+function clearFeed(){
+  if (!ORDERS.length) return;
+  if (!confirm('Убрать все заказы из ленты?\n\n(В ntfy на телефоне они останутся.)')) return;
+  ORDERS = [];
+  saveFeed();
+  renderFeed();
+}
+
+/* проверка: если браузер вообще умеет уведомления вне вкладки */
+function canDesktop(){
+  return 'Notification' in window && Notification.permission === 'granted';
 }
 
 /* ═══════════ отрисовка ═══════════ */
@@ -400,6 +687,12 @@ async function boot(){
 }
 
 (function init(){
+  loadFeed();
+  BELL = bellEnabled();
+  paintBell();
+  if (BELL) { connectStream(); }
+  renderFeed();
+
   const saved = localStorage.getItem(TOKEN_KEY);
   if (saved){ TOKEN = saved; boot(); }
   else $('#token').value = '';
