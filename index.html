@@ -55,6 +55,79 @@
     font-size:14px;font-weight:500;color:var(--text);border:none;white-space:nowrap}
   .chip.on{background:var(--chip-on);color:#fff}
 
+  /* ─────────── баннер ─────────── */
+  .hero{position:relative;display:block;width:100%;height:302px;border-radius:18px;
+    overflow:hidden;background:#101010;margin:2px 0 12px;padding:0;border:none;
+    text-align:left;font-family:inherit;cursor:pointer;touch-action:manipulation}
+  /* мозаика из настоящих вещей: четыре фото, а не стоковая картинка */
+  .hmos{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;
+    grid-template-rows:1fr 1fr;filter:saturate(.9)}
+  .hmos img{width:100%;height:100%;object-fit:cover;display:block}
+  .hveil{position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(8,8,8,.22) 0%,rgba(8,8,8,.55) 40%,rgba(8,8,8,.93) 100%)}
+  .hin{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;
+    padding:16px 16px 15px}
+  .hkick{font-size:9.5px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;
+    color:rgba(255,255,255,.62)}
+  .htitle{color:#fff;font-size:30px;font-weight:800;line-height:1.02;margin:8px 0 7px;
+    letter-spacing:-.6px}
+  .hsub{color:rgba(255,255,255,.72);font-size:12.5px;line-height:1.42;max-width:272px}
+  .hnums{display:flex;align-items:center;margin-top:11px;color:rgba(255,255,255,.88);
+    font-size:11.5px;font-weight:700;letter-spacing:.1px}
+  .hnums i{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.38);
+    margin:0 7px;display:inline-block}
+  .hcta{margin-top:13px;display:inline-flex;align-items:center;gap:7px;align-self:flex-start;
+    background:#fff;color:#0f0f0f;border-radius:11px;padding:11px 15px;font-size:13.5px;
+    font-weight:800;line-height:1}
+  .hcta svg{display:block}
+
+  /* ─────────── полки по стилю ─────────── */
+  .styles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}
+  .stile{position:relative;height:134px;border-radius:14px;overflow:hidden;background:#141414;
+    border:none;padding:0;text-align:left;font-family:inherit;cursor:pointer;
+    touch-action:manipulation}
+  .stile img{width:100%;height:100%;object-fit:cover;display:block}
+  .stile .ov{position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.34) 56%,rgba(0,0,0,.80) 100%)}
+  .stile .nm{position:absolute;left:9px;right:8px;bottom:24px;color:#fff;font-size:12.5px;
+    font-weight:800;line-height:1.1;letter-spacing:-.1px}
+  .stile .ct{position:absolute;left:9px;bottom:9px;color:rgba(255,255,255,.7);
+    font-size:10.5px;font-weight:600}
+  .stile.on{box-shadow:0 0 0 2px #0f0f0f}
+  .stile .chk{display:none;position:absolute;top:7px;right:7px;width:19px;height:19px;
+    border-radius:50%;background:#fff;color:#0f0f0f;font-size:11px;font-weight:800;
+    align-items:center;justify-content:center;line-height:1}
+  .stile.on .chk{display:flex}
+
+  /* ─────────── бренды: чип с количеством ─────────── */
+  .chip{display:inline-flex;align-items:center}
+  .chip .cn{font-size:11px;font-weight:700;opacity:.42;margin-left:6px}
+  .chip.on .cn{opacity:.62}
+
+  /* ─────────── заголовок каталога ─────────── */
+  .ghead{display:flex;align-items:baseline;gap:8px;margin:14px 2px 11px}
+  .ghead b{font-size:16.5px;font-weight:800;letter-spacing:-.2px}
+  .ghead .cnt{font-size:12px;color:var(--muted);font-weight:600}
+  .ghead .rst{margin-left:auto;background:none;border:none;padding:4px 0;font-family:inherit;
+    font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;
+    text-decoration:underline;text-underline-offset:2px}
+
+  /* широкое окно (Telegram Web, десктоп): баннер выше, мозаика в один ряд */
+  @media (min-width:700px){
+    .hero{height:392px;border-radius:22px}
+    .hmos{grid-template-columns:repeat(4,1fr);grid-template-rows:1fr}
+    .hin{padding:30px 30px 28px}
+    .hkick{font-size:10.5px;letter-spacing:1.3px}
+    .htitle{font-size:44px;letter-spacing:-1px;margin:10px 0 9px}
+    .hsub{font-size:14px;max-width:430px}
+    .hnums{font-size:13px;margin-top:14px}
+    .hcta{margin-top:17px;padding:14px 22px;font-size:14.5px}
+    .styles{gap:10px}
+    .stile{height:210px;border-radius:16px}
+    .stile .nm{font-size:16px;left:12px;bottom:28px}
+    .stile .ct{font-size:12px;left:12px;bottom:11px}
+  }
+
   /* ── фильтры ── */
   .fbar{display:flex;gap:8px;margin-bottom:10px}
   .fbtn,.sortbtn{display:flex;align-items:center;gap:6px;height:36px;padding:0 13px;
@@ -453,12 +526,35 @@
     </div>
   </div>
 
+  <!-- ─── баннер ─── -->
+  <div class="hero" id="hero" onclick="goCat()" role="button" tabindex="0"
+       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goCat()}">
+    <div class="hmos" id="heroMos"></div>
+    <span class="hveil"></span>
+    <div class="hin">
+      <div class="hkick">Секонд-хенд · Санкт-Петербург</div>
+      <div class="htitle">Вещи<br>с историей</div>
+      <div class="hsub">Отбираем поштучно: бренд, состояние, размер. Без «мешков» и сюрпризов.</div>
+      <div class="hnums" id="heroNums"></div>
+      <span class="hcta">Смотреть каталог
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+             stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+      </span>
+    </div>
+  </div>
+
   <div class="search" id="searchBox">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4">
       <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
     </svg>
     <input id="q" placeholder="Поиск товаров" autocomplete="off">
   </div>
+
+  <!-- ─── полки по стилю ─── -->
+  <div class="styles" id="styles"></div>
+
+  <!-- ─── бренды ─── -->
+  <div class="chips" id="chips"></div>
 
   <div class="fbar" id="filterBar">
     <button class="fbtn" id="fBtn" onclick="openFilters()">
@@ -469,7 +565,12 @@
     <button class="sortbtn" id="sortBtn" onclick="cycleSort()">Сначала новые</button>
   </div>
 
-  <div class="chips" id="chips"></div>
+  <div class="ghead" id="ghead">
+    <b id="gTitle">Все вещи</b>
+    <span class="cnt" id="gCount"></span>
+    <button class="rst" id="gReset" style="display:none" onclick="resetAll()">Сбросить</button>
+  </div>
+
   <div class="grid" id="grid"></div>
   <div class="empty" id="empty" style="display:none">
     Ничего не нашлось по этим фильтрам<br><br>
@@ -1900,7 +2001,7 @@ async function loadCatalog(){
     ITEMS = d.items || [];
     $('#shopname').textContent = d.shop || 'ВЯЗКА';
     $('#shopsub').textContent = d.subtitle || 'секонд-хенд с нотами винтажа';
-    buildChips(d.categories || []);
+    buildHome();
   }catch(e){
     $('#grid').innerHTML = '<div class="empty" style="grid-column:1/-1">Каталог не загрузился.<br>Проверь catalog.json</div>';
     return;
@@ -1909,19 +2010,188 @@ async function loadCatalog(){
   restoreCart();
 }
 
-function buildChips(cats){
+/* ─────────── стартовая: баннер, полки по стилю, бренды ─────────── */
+
+/* Стиль — это полка магазина, а не ярлык на карточке. Раскладываем по бренду:
+   Carhartt и Timberland — ворквер по происхождению (спецодежда и ботинки),
+   американское колледжное (IZOD, Polo, Steve & Barry's) — винтаж,
+   всё остальное — стритвир. Новый бренд из админки попадёт в стритвир,
+   пока его не перенесут руками. */
+const WORK_BRANDS    = ['carhartt','dickies','timberland','wrangler','red kap','ben davis'];
+const VINTAGE_BRANDS = ['винтаж','izod','polo ralph lauren','steve & barry'];
+
+const GROUPS = [
+  { k:'work',    n:'Ворквер',  d:'Спецодежда'    },
+  { k:'street',  n:'Стритвир', d:'Спорт и худи'  },
+  { k:'vintage', n:'Винтаж',   d:'Футболки 90-х' },
+];
+
+let GROUP = 'all';               // выбранная полка, 'all' — без полки
+
+function groupOf(i){
+  const b = String(i.brand || '').toLowerCase();
+  if (WORK_BRANDS.some(w => b.includes(w)))    return 'work';
+  if (VINTAGE_BRANDS.some(w => b.includes(w))) return 'vintage';
+  return 'street';
+}
+function groupItems(k){ return (ITEMS || []).filter(i => !isSold(i) && groupOf(i) === k); }
+
+/* 20 вещь / 20 вещи / 20 вещей */
+function plural(n, one, few, many){
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b > 1 && b < 5)       return few;
+  if (b === 1)              return one;
+  return many;
+}
+
+/* Фото для баннера — из своих же вещей, чтобы мозаика совпадала с каталогом */
+function heroPhotos(){
+  const out = [];
+
+  /* Первыми берём те вещи, что дают контраст в мозаике: тёмное худи, светлая
+     футболка, красная куртка. Если вещь продана — добираем из её полки. */
+  [3, 12, 1, 10].forEach(id => {
+    const it = (ITEMS || []).find(i => i.id === id && !isSold(i));
+    const p  = it && ((it.photos && it.photos[0]) || it.photo);
+    if (p && !out.includes(p)) out.push(p);
+  });
+
+  const take = arr => {
+    const it = arr.find(i => {
+      const p = (i.photos && i.photos[0]) || i.photo;
+      return p && !out.includes(p);
+    });
+    if (it) out.push((it.photos && it.photos[0]) || it.photo);
+  };
+  ['street','vintage','work','street'].forEach(k => take(groupItems(k)));
+  (ITEMS || []).filter(i => !isSold(i)).forEach(i => {
+    if (out.length >= 4) return;
+    const p = (i.photos && i.photos[0]) || i.photo;
+    if (p && !out.includes(p)) out.push(p);
+  });
+  return out.slice(0, 4);
+}
+
+function buildHome(){
+  if (!ITEMS || !ITEMS.length) return;
+
+  const mos = $('#heroMos');
+  if (mos) mos.innerHTML = heroPhotos()
+    .map(p => `<img src="${p}" alt="" loading="eager" onerror="this.remove()">`).join('');
+
+  const avail = ITEMS.filter(i => !isSold(i));
+  const brands = new Set(avail.map(i => (i.brand || '').toLowerCase()).filter(b => b && b !== 'винтаж'));
+  const min = avail.length ? Math.min(...avail.map(i => i.price)) : 0;
+
+  const nums = $('#heroNums');
+  if (nums) nums.innerHTML = [
+    avail.length + ' ' + plural(avail.length, 'вещь', 'вещи', 'вещей'),
+    min ? 'от ' + money(min).replace(' ₽', '&nbsp;₽') : '',
+    brands.size + ' ' + plural(brands.size, 'бренд', 'бренда', 'брендов')
+  ].filter(Boolean).join('<i></i>');
+
+  buildStyles();
+  buildChips();
+}
+
+function buildStyles(){
+  const box = $('#styles');
+  if (!box || !ITEMS || !ITEMS.length) return;
+
+  box.innerHTML = GROUPS.map(g => {
+    const arr = groupItems(g.k);
+    const cover = arr.find(i => (i.photos && i.photos[0]) || i.photo);
+    const ph = cover ? ((cover.photos && cover.photos[0]) || cover.photo) : '';
+
+    return `<button class="stile ${GROUP === g.k ? 'on' : ''}" type="button"
+              onclick="setGroup('${g.k}')" aria-pressed="${GROUP === g.k}">
+      ${ph ? `<img src="${ph}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+      <span class="ov"></span>
+      <span class="nm">${g.n}</span>
+      <span class="ct">${arr.length} ${plural(arr.length, 'вещь', 'вещи', 'вещей')}</span>
+      <span class="chk">✓</span>
+    </button>`;
+  }).join('');
+}
+
+function setGroup(k){
+  GROUP = (GROUP === k) ? 'all' : k;   // повторный тап по той же полке снимает её
+  buildStyles();
+  render();
+  if (GROUP !== 'all') scrollToGrid();
+}
+
+function scrollToGrid(){
+  const el = document.getElementById('ghead');
+  if (el) el.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function goCat(){
+  go('catalog');
+  setTimeout(scrollToGrid, 80);
+}
+
+/* Бренды: только те, что реально есть в наличии, с количеством вещей */
+function buildChips(){
   const box = $('#chips');
-  const list = [{k:'all', n:'Все'}, {k:'new', n:'Новинки'}, ...cats.map(c => ({k:c, n:c}))];
-  box.innerHTML = list.map((c,i) =>
-    `<button class="chip ${i===0?'on':''}" data-k="${c.k}" onclick="setFilter('${c.k}',this)">${c.n}</button>`
+  if (!box || !ITEMS || !ITEMS.length) return;
+
+  const avail = ITEMS.filter(i => !isSold(i));
+  const counts = {};
+  avail.forEach(i => {
+    const b = i.brand || i.cat || '';
+    if (b) counts[b] = (counts[b] || 0) + 1;
+  });
+
+  /* винтажные футболки идут под брендом «винтаж» — так и оставляем,
+     это честная полка, а не бренд */
+  const brands = Object.keys(counts)
+    .filter(b => b.toLowerCase() !== 'винтаж')   // это полка, а не бренд
+    .sort((a, b) => counts[b] - counts[a] || a.localeCompare(b, 'ru'));
+
+  const news = avail.filter(i => i.isNew).length;
+  const list = [{ k:'all', n:'Все', c: avail.length }]
+    .concat(news ? [{ k:'new', n:'Новинки', c: news }] : [])
+    .concat(brands.map(b => ({ k:b, n:b, c: counts[b] })));
+
+  box.innerHTML = list.map(c =>
+    `<button class="chip ${FILTER === c.k ? 'on' : ''}" type="button"
+             data-k="${esc(c.k)}" onclick="setFilter(this.dataset.k)">${esc(c.n)}<span class="cn"> ${c.c}</span></button>`
   ).join('');
 }
 
-function setFilter(k, el){
-  FILTER = k;
-  document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
-  el.classList.add('on');
+function setFilter(k){
+  FILTER = (k === FILTER) ? 'all' : k;   // тап по активному бренду возвращает «Все»
+  buildChips();
   render();
+}
+
+/* Заголовок над сеткой: что сейчас выбрано и сколько вещей нашлось */
+function paintHead(n){
+  const t = $('#gTitle'), c = $('#gCount'), r = $('#gReset');
+  if (!t) return;
+
+  const g = GROUPS.find(x => x.k === GROUP);
+  const pluralN = n + ' ' + plural(n, 'вещь', 'вещи', 'вещей');
+
+  let title = pluralN, cnt = '';        // общий список: «19 вещей»
+  if (g){                     title = g.n;        cnt = pluralN; }
+  else if (FILTER === 'new'){ title = 'Новинки';   cnt = pluralN; }
+  else if (FILTER !== 'all'){ title = FILTER;      cnt = pluralN; }
+
+  t.textContent = title;
+  if (c) c.textContent = cnt;
+
+  const active = GROUP !== 'all' || FILTER !== 'all' || activeCount() > 0;
+  if (r) r.style.display = active ? '' : 'none';
+}
+
+function resetAll(){
+  GROUP = 'all';
+  clearAll();          // обнуляет APPLIED, FILTER, сортировку и поиск
+  buildStyles();
+  buildChips();
 }
 
 // «ё»→«е» и нижний регистр: чтобы «Чёрный» находился по «черный»
@@ -1932,6 +2202,9 @@ function fix(s){
 function visible(){
   const q = fix($('#q').value.trim());
   let arr = ITEMS.filter(i => !isSold(i));
+
+  // полка по стилю
+  if (GROUP !== 'all') arr = arr.filter(i => groupOf(i) === GROUP);
 
   // чипсы сверху
   if (FILTER === 'new') arr = arr.filter(i => i.isNew);
@@ -2105,10 +2378,12 @@ function applyFilters(){
 function clearAll(){
   APPLIED = { types:[], styles:[], sizes:[], brands:[], colors:[], cond:[], price:0 };
   FILTER = 'all';
-  SORT = 'new';
+  GROUP  = 'all';
+  SORT   = 'new';
   $('#q').value = '';
   $('#sortBtn').textContent = SORTS[0][1];
-  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.f === 'all'));
+  buildChips();
+  buildStyles();
   updateFCount();
   render();
 }
@@ -2128,6 +2403,7 @@ function toggleFav(id, ev){
 
 function render(){
   const arr = visible();
+  paintHead(arr.length);
   $('#empty').style.display = arr.length ? 'none' : 'block';
   $('#grid').innerHTML = arr.map(i => `
     <div class="card" onclick="openSheet(${i.id})">
@@ -2683,6 +2959,7 @@ function showThanks(order, status){
 function finishOrder(){
   const d = document.getElementById('thanks');
   if (d) d.remove();
+  buildHome();      // вещь ушла в архив — цифры в баннере и на полках меняются
   go('catalog');
 }
 
@@ -2925,7 +3202,7 @@ function go(view){
   /* Шапка каталога — логотип, поиск, фильтры, сортировка — нужна только в каталоге.
      Раньше поиск и чипы прятались, а кнопки «Фильтры» и «Сначала новые» оставались
      висеть над корзиной и отнимали место на телефоне. */
-  ['#shopHead', '#searchBox', '#filterBar', '#chips'].forEach(sel => {
+  ['#shopHead', '#hero', '#searchBox', '#styles', '#chips', '#filterBar', '#ghead'].forEach(sel => {
     const el = $(sel);
     if (el) el.style.display = isCatalog ? '' : 'none';
   });
