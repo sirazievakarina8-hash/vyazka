@@ -121,15 +121,28 @@
   /* карусель на цилиндре: одна плитка впереди, соседние уходят в перспективу */
   /* внешний слой только режет край: overflow на нём не ломает 3D внутри */
   .cats{--cw:min(148px,36vw);position:relative;margin:6px 0 14px;
-    height:calc(var(--cw) * 1.28);overflow:hidden;
+    height:calc(var(--cw) * 1.62);overflow:hidden;
     touch-action:pan-y;user-select:none;-webkit-user-select:none}
   .carstage{position:absolute;inset:0;perspective:calc(var(--cw) * 3.8);
     perspective-origin:50% 46%;transform-style:preserve-3d}
   .cat{position:absolute;left:50%;top:50%;width:var(--cw);height:var(--cw);
     background:none;border:none;padding:0;font-family:inherit;cursor:pointer;
     display:block;touch-action:pan-y;transform-origin:50% 50%;
+    border-radius:17px;
     backface-visibility:hidden;-webkit-backface-visibility:hidden;
-    will-change:transform,opacity}
+    will-change:transform,opacity;
+    /* контактная тень: короткая и плотная — плитка «стоит» на месте */
+    box-shadow:0 1px 2px rgba(90,32,6,.17), 0 3px 8px -2px rgba(90,32,6,.20)}
+  /* объёмная тень: геометрия постоянная, меняется только прозрачность —
+     так она не перерисовывается каждый кадр и не тормозит свайп */
+  .cat::after{content:'';position:absolute;inset:0;border-radius:inherit;
+    pointer-events:none;z-index:-1;
+    box-shadow:
+      0 8px 18px -8px rgba(96,34,6,.46),
+      0 16px 34px -14px rgba(122,46,8,.38),
+      0 24px 42px -22px rgba(70,22,0,.32);
+    opacity:calc(.30 + var(--lift,0) * .70)}
+  .cats.flat .cat::after{opacity:.9}
   .cats.drag .cat{cursor:grabbing}
   /* карусель живёт по горизонтали — вертикальный скролл не трогаем */
 
@@ -2328,6 +2341,8 @@ function carRender(){
       `translateZ(${(z - R).toFixed(2)}px) rotateY(${(-th * 0.92).toFixed(2)}deg) ` +
       `scale(${sc.toFixed(3)})`;
     const a = Math.abs(d);
+    /* тень густеет к центру плавнее, чем масштаб: соседняя тоже получает объём */
+    el.style.setProperty('--lift', Math.max(0, 1 - a * 0.58).toFixed(3));
     el.style.opacity   = (1 - Math.min(0.62, a * 0.32)).toFixed(3);
     el.style.visibility = a > 2.2 ? 'hidden' : 'visible';
     el.style.zIndex     = String(200 - Math.round(a * 40));
