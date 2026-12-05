@@ -1,22 +1,3 @@
 {
- "tasks": [
-  {
-   "no": "oWIgWrGrKk7L",
-   "at": "2026-12-05T16:15:30.990Z",
-   "delivery": {
-    "method": "cdek",
-    "name": "Сергей Багров",
-    "phone": "+79650899095",
-    "shop": "mayak",
-    "courier": true,
-    "city": "Москва",
-    "cityCode": 44,
-    "address": "Большая Очаковская улица, д. 4, кв. 132",
-    "street": "Большая Очаковская улица",
-    "house": "д. 4",
-    "flat": "кв. 132"
-   },
-   "items": []
-  }
- ]
+ "tasks": []
 }
