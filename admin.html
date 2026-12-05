@@ -564,6 +564,9 @@ function parseCustomer(msg){
   const s = String(msg || '');
   const out = { name:'', phone:'', city:'', address:'', method:'', point:'', kind:'' };
 
+  out.courier = false;
+  out.how = '';
+
   const mName = s.match(/Получатель:\s*(.+?)\s*·\s*(\+?[\d\s()\-]{7,})/);
   if (mName){ out.name = mName[1].trim(); out.phone = mName[2].trim(); }
 
@@ -578,17 +581,32 @@ function parseCustomer(msg){
     return out;
   }
 
-  // доставка в ПВЗ
+  // служба и способ: «СДЭК · курьером», «СДЭК · ПВЗ»
+  const mSvc = s.match(/^(СДЭК|Яндекс)\s*·\s*(.+)$/m);
+  if (mSvc){
+    out.kind   = mSvc[1];
+    out.method = mSvc[1] === 'СДЭК' ? 'cdek' : 'yandex';
+    out.how    = mSvc[2].trim();
+    out.courier = /курьер/i.test(out.how);
+  }
+
+  // старый формат одной строкой: «СДЭК: адрес»
   const mKind = s.match(/^(СДЭК|Яндекс):\s*(.+)$/m);
-  if (mKind){
-    out.method = mKind[1] === 'СДЭК' ? 'cdek' : 'yandex';
-    out.kind   = mKind[1];
-    out.city   = 'Санкт-Петербург';
+  if (mKind && !out.courier){
+    out.method = out.method || (mKind[1] === 'СДЭК' ? 'cdek' : 'yandex');
+    out.kind   = out.kind   || mKind[1];
     out.address = mKind[2].trim();
   }
 
+  // точные поля важнее разбора по запятым
   const mCode = s.match(/Код ПВЗ:\s*(\S+)/);
   if (mCode) out.point = mCode[1].trim();
+
+  const mCity = s.match(/^Город:\s*(.+)$/m);
+  if (mCity) out.city = mCity[1].trim();
+
+  const mAddr = s.match(/^Адрес:\s*(.+)$/m);
+  if (mAddr) out.address = mAddr[1].trim();
 
   // старый формат — на всякий случай
   if (!out.address){
@@ -651,7 +669,9 @@ async function shipToCdek(orderId){
     return;
   }
   if (!c.point){
-    toast('Нет кода пункта выдачи СДЭК', true);
+    toast(c.courier
+      ? 'Курьером до адреса — накладную оформляем в кабинете СДЭК, API везёт только до пункта'
+      : 'Нет кода пункта выдачи СДЭК', true);
     return;
   }
   if (!c.name || !c.phone){

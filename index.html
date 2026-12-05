@@ -243,6 +243,11 @@
     display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:0 0 auto}
   .shoph.on .shx{background:#0a7d3f;color:#fff}
   .hint{font-size:11.5px;color:var(--muted);line-height:1.45;margin:2px 0 10px}
+  /* улица отдельно, дом и квартира — в одну строку */
+  .fldrow{display:flex;gap:8px}
+  .fldrow .fld{flex:1 1 0;min-width:0}
+  #fHouse{flex:0 0 33%}
+  #doorPreview{cursor:default;margin-bottom:8px}
   .pvzlist{max-height:270px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;
     margin-bottom:8px;-webkit-overflow-scrolling:touch}
   .pvz{display:flex;gap:9px;padding:11px 13px;border-bottom:1px solid var(--line);
@@ -447,10 +452,16 @@
 
           <!-- курьером -->
           <div id="doorBox" style="display:none">
-            <input class="fld" id="fStreet" placeholder="Улица и дом" autocomplete="address-line1"
+            <input class="fld" id="fStreet" placeholder="Улица" autocomplete="address-line1"
               enterkeyhint="next" oninput="saveShip()">
-            <input class="fld" id="fFlat" placeholder="Квартира или офис (если нужно)"
-              autocomplete="address-line2" enterkeyhint="done" oninput="saveShip()">
+            <div class="fldrow">
+              <input class="fld" id="fHouse" placeholder="Дом" autocomplete="off"
+                enterkeyhint="next" oninput="saveShip()">
+              <input class="fld" id="fFlat" placeholder="Кв. или офис" autocomplete="address-line2"
+                enterkeyhint="done" oninput="saveShip()">
+            </div>
+            <!-- итоговый адрес одной строкой: покупатель видит ровно то, что уйдёт продавцу -->
+            <div class="pvzchosen" id="doorPreview" style="display:none"></div>
             <div class="hint" id="doorHint">Курьер позвонит за час до приезда.</div>
           </div>
         </div>
@@ -612,7 +623,7 @@ const SHOPS = {
 /* method — способ: pickup | cdek | yandex
    type   — для доставки: pvz (в пункт) | door (курьером до адреса) */
 let SHIP = { method:'pickup', type:'pvz', shop:'mayak', pvz:null,
-             name:'', phone:'', street:'', flat:'',
+             name:'', phone:'', street:'', house:'', flat:'',
              city:null, cityCode:null };
 
 /* Города, куда посылку не отправляем — только самовывоз из магазина.
@@ -792,7 +803,7 @@ function loadShip(){
   }catch(e){}
   const set = (id, v) => { const el = $(id); if (el) el.value = v || ''; };
   set('#fName', SHIP.name); set('#fPhone', SHIP.phone);
-  set('#fStreet', SHIP.street); set('#fFlat', SHIP.flat);
+  set('#fStreet', SHIP.street); set('#fHouse', SHIP.house); set('#fFlat', SHIP.flat);
   if (SHIP.city){ const c = $('#fCity'); if (c) c.value = SHIP.city; }
   if (SHIP.cityCode){ PVZ_CITY = null; loadPvzFor(SHIP.cityCode).then(paintMethod); }
   paintMethod();
@@ -802,8 +813,10 @@ function saveShip(){
   SHIP.name   = (($('#fName')   || {}).value || '');
   SHIP.phone  = (($('#fPhone')  || {}).value || '');
   SHIP.street = (($('#fStreet') || {}).value || '');
+  SHIP.house  = (($('#fHouse')  || {}).value || '');
   SHIP.flat   = (($('#fFlat')   || {}).value || '');
   const ci = $('#fCity'); if (ci && ci.value && !SHIP.city) SHIP.city = ci.value;
+  paintDoorPreview();
   try{ localStorage.setItem(SHIP_KEY, JSON.stringify(SHIP)); }catch(e){}
 }
 
@@ -927,6 +940,7 @@ function paintMethod(){
     const vb = $('#pvzBox'); if (vb) vb.style.display = pvzOn ? 'block' : 'none';
     const ob = $('#doorBox'); if (ob) ob.style.display = pvzOn ? 'none' : 'block';
     if (pvzOn) { paintPvzChosen(); renderPvz(); }
+    paintDoorPreview();
   }
 
   paintShipCost();
@@ -1181,7 +1195,8 @@ function shipReady(){
   if (!SHIP.cityCode || cityBanned(SHIP.cityCode)) return false;
 
   if (SHIP.type === 'door'){
-    return SHIP.street.trim().length >= 5;      // улица и дом
+    // улица осмысленная и дом с цифрой — иначе курьер не найдёт
+    return normStreet(SHIP.street).length > 4 && /\d/.test(SHIP.house);
   }
   return !!SHIP.pvz;
 }
@@ -1199,11 +1214,102 @@ function shipMissing(){
   if (!SHIP.cityCode) m.push('город');
 
   if (SHIP.type === 'door'){
-    if (SHIP.street.trim().length < 5) m.push('адрес');
+    if (normStreet(SHIP.street).length <= 4)          m.push('улица');
+    if (!/\d/.test(SHIP.house || ''))                 m.push('номер дома');
   } else if (!SHIP.pvz){
     m.push('пункт выдачи');
   }
   return m;
+}
+
+/* ═══ адрес курьеру: приводим к одному виду ═══
+   Формат всегда: «Город, ул. Улица, д. 5, кв. 12».
+   Без этого один писал «Ленина 5 кв 12», другой «ул. Ленина, д.5», и на этикетке
+   получалось три разных адреса на один город. */
+const STREET_KIND = /(ул\.|улица|просп\.|проспект|пр-т|проезд|пер\.|переулок|б-р|бульвар|пл\.|площадь|ш\.|шоссе|наб\.|набережная|туп\.|тупик|аллея|тракт|мкр|микрорайон|кв-л|квартал|дор\.|дорога)/i;
+
+/* сокращения типов улиц — пишем одинаково: «ул.», «проспект», «б-р» */
+const KIND_CANON = [
+  [/^(улица|ул\.?)\s+/i,        'ул. '],
+  [/^(проспект|просп\.?|пр-т|пр\.)\s+/i, 'проспект '],
+  [/^(переулок|пер\.?)\s+/i,    'пер. '],
+  [/^(бульвар|б-р\.?)\s+/i,     'б-р '],
+  [/^(площадь|пл\.?)\s+/i,      'пл. '],
+  [/^(шоссе|ш\.)\s+/i,          'ш. '],
+  [/^(набережная|наб\.?)\s+/i,  'наб. '],
+  [/^(тупик|туп\.?)\s+/i,       'туп. '],
+  [/^(микрорайон|мкр\.?)\s+/i,  'мкр '],
+  [/^(квартал|кв-л\.?)\s+/i,    'кв-л '],
+  [/^(дорога|дор\.?)\s+/i,      'дор. ']
+];
+
+/* Кириллица не входит в \w, поэтому \b с русскими словами не работает —
+   везде смотрим на следующий символ вручную */
+const NOT_LETTER = '(?![а-яёa-z])';
+
+function cap(v){ return v ? v.charAt(0).toUpperCase() + v.slice(1) : v; }
+
+function normStreet(s){
+  let v = String(s||'').replace(/\s+/g,' ').trim().replace(/^[,\s]+|[,\s]+$/g,'');
+  // «д. Ленина», «дом Ленина» — это улица, а не номер дома
+  v = v.replace(new RegExp('^(д\\.|дом)' + NOT_LETTER + '\\s*', 'i'), '');
+  if (!v) return '';
+
+  const lead = KIND_CANON.find(([re]) => re.test(v));
+  if (lead){
+    const rest = v.replace(lead[0], '');
+    return lead[1] + cap(rest);
+  }
+  // тип улицы внутри названия — «Комсомольский проспект»: не трогаем, префикс не нужен
+  if (STREET_KIND.test(v)) return cap(v);
+  return 'ул. ' + cap(v);
+}
+
+function normHouse(s){
+  let v = String(s||'').replace(/\s+/g,' ').trim().replace(/^[,\s]+|[,\s]+$/g,'');
+  if (!v) return '';
+  v = v.replace(new RegExp('^(д\\.|дом)' + NOT_LETTER + '\\s*', 'i'), '');
+  if (!v) return '';
+  return 'д. ' + v.replace(/\s*\/\s*/g, '/');
+}
+
+function normFlat(s){
+  let v = String(s||'').replace(/\s+/g,' ').trim().replace(/^[,\s]+|[,\s]+$/g,'');
+  if (!v) return '';
+  const m = v.match(new RegExp('^(кв\\.?|квартира|оф\\.?|офис|пом\\.?|помещение)' + NOT_LETTER + '\\s*(.*)$', 'i'));
+  if (m){
+    const kind = /^(кв|квартира)/i.test(m[1]) ? 'кв.' : /^(оф|офис)/i.test(m[1]) ? 'оф.' : 'пом.';
+    return kind + (m[2] ? ' ' + m[2] : '');
+  }
+  return 'кв. ' + v;
+}
+
+/* Адрес без города — так его ждёт СДЭК на этикетке */
+function addressLine(){
+  return [normStreet(SHIP.street), normHouse(SHIP.house), normFlat(SHIP.flat)]
+    .filter(Boolean).join(', ');
+}
+
+/* Полный адрес для человека */
+function fullAddress(){
+  const a = addressLine();
+  if (!a) return '';
+  return SHIP.city ? SHIP.city + ', ' + a : a;
+}
+
+/* Покупатель видит итог до заказа — расхождений с этикеткой не будет */
+function paintDoorPreview(){
+  const box = $('#doorPreview');
+  if (!box) return;
+  const a = fullAddress();
+  if (SHIP.type !== 'door' || !a){
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  box.style.display = 'flex';
+  box.innerHTML = '<div class="pvc"><b>' + esc(a) + '</b>' +
+    '<span>Курьер, до двери · так адрес попадёт в накладную</span></div>';
 }
 
 function shipData(){
@@ -1232,10 +1338,10 @@ function shipData(){
   d.kind = SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс';
 
   if (SHIP.type === 'door'){
-    d.kind += ' · курьером';
-    d.address = (SHIP.city ? SHIP.city + ', ' : '') + SHIP.street.trim() +
-                (SHIP.flat.trim() ? ', ' + SHIP.flat.trim() : '');
-    d.point = '';
+    d.courier = true;
+    d.kind    = (SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс') + ' · курьером';
+    d.address = addressLine();          // город уходит отдельным полем, чтобы не ломать разбор по запятым
+    d.point   = '';
   }else{
     d.kind += ' · ПВЗ';
     const pv = SHIP.pvz || {};
@@ -1738,8 +1844,11 @@ async function notifySeller(order){
   if (d.method === 'pickup'){
     ship.push('Самовывоз: ' + (d.point || '—'));
   } else if (d.kind){
-    ship.push(d.kind + ': ' + (d.address || '—'));
+    // служба и способ — своей строкой, адрес — своей: так разбор не зависит от запятых в названии города
+    ship.push(d.kind);
     if (d.point) ship.push('Код ПВЗ: ' + d.point);
+    if (d.city)  ship.push('Город: ' + d.city);
+    ship.push('Адрес: ' + (d.address || '—'));
   } else if (c.city || c.address){
     ship.push('Куда: ' + [c.city, c.address].filter(Boolean).join(', '));
   }
