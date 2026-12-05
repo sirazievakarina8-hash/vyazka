@@ -176,6 +176,34 @@
     display:flex;align-items:center;justify-content:center;overflow:hidden}
   .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .thumb .ph{font-size:12px;color:#b0b0b0;text-align:center;padding:8px;line-height:1.35}
+  /* мини-галерея прямо в плитке: листается свайпом, не открывая товар */
+  /* как и прежняя картинка — поверх заглушки, иначе делит с ней место во flex */
+  .tgal{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;
+    scrollbar-width:none;cursor:grab;-webkit-overflow-scrolling:touch}
+  .tgal::-webkit-scrollbar{display:none}
+  .tgal .tsl{flex:0 0 100%;height:100%;position:relative;scroll-snap-align:start}
+  .tgal .tsl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+    -webkit-user-drag:none;user-select:none;pointer-events:none}
+  .card.grabbing .tgal{cursor:grabbing;scroll-snap-type:none}
+  /* точки: тёмная плашка, чтобы читались на любом фото */
+  .tdots{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+    display:flex;gap:4px;padding:3px 6px;border-radius:9px;background:rgba(0,0,0,.34);z-index:2;
+    pointer-events:none}
+  .tdots i{width:4.5px;height:4.5px;border-radius:50%;background:rgba(255,255,255,.5);
+    transition:background .15s}
+  .tdots i.on{background:#fff}
+  /* стрелки в плитке — только там, где есть мышь */
+  @media (hover:hover) and (pointer:fine){
+    .tarr{position:absolute;top:50%;transform:translateY(-50%);width:27px;height:27px;
+      border-radius:50%;border:none;padding:0;display:flex;align-items:center;
+      justify-content:center;background:rgba(255,255,255,.78);color:#0f0f0f;cursor:pointer;
+      box-shadow:0 1px 6px rgba(0,0,0,.18);opacity:0;transition:opacity .15s;z-index:3}
+    .card:hover .tarr,.card:focus-within .tarr{opacity:1}
+    .tarr.prev{left:5px}
+    .tarr.next{right:5px}
+    .tarr.off{display:none}
+    .tarr:hover{background:#fff}
+  }
   .mono{font-size:30px;font-weight:800;color:#cfcfcf;letter-spacing:1px;font-family:Georgia,'Times New Roman',serif;font-style:italic}
   .heart.on{color:#e8342a;background:#fff}
   .heart{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;
@@ -2421,15 +2449,126 @@ function toggleFav(id, ev){
   if (tg) tg.HapticFeedback?.impactOccurred('light');
 }
 
+/* ── листание фото прямо в плитке сетки ──
+   Плитка кликабельна целиком, поэтому свайп надо отделить от тапа:
+   потянул в сторону — это листание, карточку не открываем.
+   На телефоне работает нативный горизонтальный скролл, на ПК — перетаскивание мышью. */
+let TAP_BLOCK = false;
+
+function cardTap(e, id){
+  if (e.target.closest('.heart, .tarr')) return;
+  if (TAP_BLOCK){ TAP_BLOCK = false; return; }
+  openSheet(id);
+}
+
+function tilePaint(g, forced){
+  const card = g.closest('.card');
+  if (!card) return;
+  const n = g.children.length;
+  if (!n) return;
+
+  const k = (forced != null) ? forced
+    : Math.max(0, Math.min(n - 1, Math.round(g.scrollLeft / g.clientWidth)));
+  g._target = k;
+
+  const dots = card.querySelector('.tdots');
+  if (dots) [...dots.children].forEach((d, j) => d.classList.toggle('on', j === k));
+
+  const pv = card.querySelector('.tarr.prev'), nx = card.querySelector('.tarr.next');
+  if (pv) pv.classList.toggle('off', k === 0);
+  if (nx) nx.classList.toggle('off', k === n - 1);
+}
+
+function tileGo(g, k){
+  const n = g.children.length;
+  k = Math.max(0, Math.min(n - 1, k));
+  g.scrollTo({ left: k * g.clientWidth, behavior: 'smooth' });
+  tilePaint(g, k);
+}
+
+function gTap(e, dir){
+  e.stopPropagation();
+  const card = e.currentTarget.closest('.card');
+  const g = card && card.querySelector('.tgal');
+  if (!g) return;
+  const cur = (g._target != null) ? g._target : Math.round(g.scrollLeft / g.clientWidth);
+  tileGo(g, cur + (dir === 'next' ? 1 : -1));
+}
+
+function wireTiles(){
+  document.querySelectorAll('#grid .card').forEach(card => {
+    const g = card.querySelector('.tgal');
+    if (!g) return;
+    const n = g.children.length;
+    tilePaint(g, 0);
+    if (n < 2) return;                 // одно фото — листать нечего
+
+    let down = false, moved = false, x0 = 0, y0 = 0, sl0 = 0, pt = 'mouse';
+
+    // индикатор синхронизируется и при свайпе пальцем, и при перетаскивании
+    g.addEventListener('scroll', () => { if (!down) tilePaint(g); }, {passive:true});
+
+    g.addEventListener('pointerdown', e => {
+      down = true; moved = false; pt = e.pointerType || 'mouse';
+      x0 = e.clientX; y0 = e.clientY; sl0 = g.scrollLeft;
+      if (pt !== 'touch') card.classList.add('grabbing');
+    });
+
+    g.addEventListener('pointermove', e => {
+      if (!down) return;
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      if (!moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) moved = true;
+      if (moved && pt !== 'touch') g.scrollLeft = sl0 - dx;   // тач листает сам
+    });
+
+    const end = () => {
+      if (!down) return;
+      down = false;
+      // замерять надо ДО возврата снапа: иначе браузер сам откатит фото на место
+      const w = g.clientWidth, delta = g.scrollLeft - sl0;
+      card.classList.remove('grabbing');
+
+      if (moved){
+        TAP_BLOCK = true;
+        setTimeout(() => { TAP_BLOCK = false; }, 90);
+        // тянем меньше половины — фото всё равно уезжает к соседнему,
+        // иначе мышью приходилось бы тянуть через весь кадр
+        const start = Math.round(sl0 / w), far = Math.min(w * 0.15, 70);
+        tileGo(g, Math.abs(delta) > far ? start + Math.sign(delta) : start);
+      } else {
+        tilePaint(g);                 // был обычный тап — просто выравниваем
+      }
+    };
+    g.addEventListener('pointerup', end);
+    g.addEventListener('pointercancel', end);
+    g.addEventListener('pointerleave', end);
+    g.addEventListener('dragstart', e => e.preventDefault());
+  });
+}
+
 function render(){
   const arr = visible();
   paintHead(arr.length);
   $('#empty').style.display = arr.length ? 'none' : 'block';
-  $('#grid').innerHTML = arr.map(i => `
-    <div class="card" onclick="openSheet(${i.id})">
+  $('#grid').innerHTML = arr.map(i => {
+    const ph  = (i.photos && i.photos.length) ? i.photos : (i.photo ? [i.photo] : []);
+    const many = ph.length > 1;
+    const chev = d => `<svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${d === 'l' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
+
+    return `
+    <div class="card" onclick="cardTap(event,${i.id})">
       <div class="thumb">
         <div class="ph mono">${(i.brand||i.title||'?').slice(0,2).toUpperCase()}</div>
-        ${(i.photos&&i.photos[0])||i.photo ? `<img src="${(i.photos&&i.photos[0])||i.photo}" loading="lazy" alt="" onerror="this.remove()">` : ''}
+        ${ph.length ? `<div class="tgal">${ph.map(p =>
+            `<div class="tsl"><img src="${p}" loading="lazy" draggable="false" alt=""
+              onerror="this.closest('.tsl').remove()"></div>`).join('')}</div>` : ''}
+        ${many ? `<div class="tdots">${ph.map((_,k)=>`<i class="${k?'':'on'}"></i>`).join('')}</div>` : ''}
+        ${many ? `<button class="tarr prev off" aria-label="Предыдущее фото"
+            onclick="gTap(event,'prev')">${chev('l')}</button>
+          <button class="tarr next" aria-label="Следующее фото"
+            onclick="gTap(event,'next')">${chev('r')}</button>` : ''}
         ${i.fresh ? '<span class="badge">NEW</span>' : ''}
         <button class="heart ${FAV.has(i.id)?'on':''}" onclick="toggleFav(${i.id},event)">${FAV.has(i.id)?'♥':'♡'}</button>
       </div>
@@ -2437,7 +2576,10 @@ function render(){
         <div class="name">${esc(i.title)}</div>
         <div class="price">${money(i.price)}</div>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
+
+  wireTiles();        // свайп/перетаскивание в плитках — после перерисовки
 }
 
 function esc(s){ return String(s||'').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
@@ -2495,8 +2637,16 @@ function wireGallery(n){
   const release = () => {
     if (!down) return;
     down = false;
+    // снап возвращаем после замера, иначе браузер откатит фото до того, как прочитаем
+    const w = g.clientWidth, delta = g.scrollLeft - sl0;
     g.classList.remove('grabbing');
-    goTo(moved ? Math.round(g.scrollLeft / g.clientWidth) : idx);
+    if (moved){
+      // тянем меньше половины — всё равно переходим к соседнему фото
+      const far = Math.min(w * 0.15, 70);
+      goTo(Math.abs(delta) > far ? Math.round(sl0 / w) + Math.sign(delta) : Math.round(sl0 / w));
+    } else {
+      goTo(idx);
+    }
   };
   g.addEventListener('pointerup', release);
   g.addEventListener('pointercancel', release);
