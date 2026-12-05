@@ -314,12 +314,28 @@
   #acList .aci:active{background:#f4f4f4}
   #acList .aci b{font-weight:600;display:block}
   #acList .aci span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  /* ─────────── оформление: отдельная страница ─────────── */
+  .phead{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;
+    padding:14px 0 8px;line-height:1.1}
+  .pback{width:34px;height:34px;flex:0 0 auto;border:1px solid var(--line);background:#fff;
+    border-radius:11px;color:#111;cursor:pointer;display:flex;align-items:center;
+    justify-content:center;padding:0}
+  .pback:active{background:#f2f2f2}
+
+  /* на оформлении нижнее меню не нужно: освобождаем место под поля */
+  body.noNav{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+  body.noNav .nav{display:none !important}
+  body.noNav .total{bottom:calc(0px + env(safe-area-inset-bottom) + var(--kb,0px))}
+  body.noNav.kb{padding-bottom:calc(130px + var(--kb,0px))}
+  body.noNav.kb .total{bottom:calc(10px + env(safe-area-inset-bottom) + var(--kb,0px))}
+
+  #checkoutView{padding-bottom:20px}
 </style>
 </head>
 <body>
 
 <div class="wrap">
-  <div class="top">
+  <div class="top" id="shopHead">
     <img class="avatar" id="ava" src="brand/logo.jpg" alt="ВЯЗКА">
     <div>
       <div class="shopname" id="shopname">Магазин</div>
@@ -327,14 +343,14 @@
     </div>
   </div>
 
-  <div class="search">
+  <div class="search" id="searchBox">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4">
       <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
     </svg>
     <input id="q" placeholder="Поиск товаров" autocomplete="off">
   </div>
 
-  <div class="fbar">
+  <div class="fbar" id="filterBar">
     <button class="fbtn" id="fBtn" onclick="openFilters()">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
         <path d="M3 6h18M6 12h12M10 18h4"/></svg>
@@ -385,15 +401,31 @@
 
 <!-- корзина -->
 <div id="cartView" style="display:none" class="wrap">
-  <div style="font-size:22px;font-weight:800;padding:16px 0 2px">Корзина</div>
+  <div class="phead">Корзина</div>
   <div style="font-size:12px;color:var(--muted);padding-bottom:10px">
     Каждая вещь в единственном экземпляре — 1 шт. на позицию
   </div>
   <div id="cartList"></div>
   <div id="cartEmpty" class="empty" style="display:none">Пока пусто.<br>Загляни в каталог</div>
 
+  <div class="hint" id="cartNextHint" style="padding-top:14px">
+    Адрес и способ получения выберете на следующем шаге.
+  </div>
+</div>
+
+<!-- ─────────── ОФОРМЛЕНИЕ ─────────── -->
+<div id="checkoutView" style="display:none" class="wrap">
+  <div class="phead">
+    <button class="pback" type="button" onclick="go('cart')" aria-label="Назад в корзину">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <span>Оформление</span>
+  </div>
+
   <!-- получение: город → способ → пункт, и только потом данные -->
-  <div id="shipBox" style="display:none">
+  <div id="shipBox">
 
     <!-- ШАГ 1: город -->
     <div class="stp">
@@ -519,7 +551,7 @@
 <div class="total" id="totalBar" style="display:none">
   <div class="trow" id="shipRow" style="display:none"><span class="l">Доставка</span><span class="v" id="shipSum">0 ₽</span></div>
   <div class="trow"><span class="l">Итого</span><span class="v" id="totalSum">0 ₽</span></div>
-  <button class="cta" id="checkout" type="button" onclick="checkout()">Оформить заказ</button>
+  <button class="cta" id="checkout" type="button" onclick="cartNext()">Перейти к оформлению</button>
 </div>
 
 <div id="acList"></div>
@@ -2041,11 +2073,15 @@ function updateBadge(){
 function renderCart(){
   const list = $('#cartList'), empty = $('#cartEmpty'), bar = $('#totalBar');
   const ids = Object.keys(CART);
+  const onStep = (typeof VIEW !== 'undefined') && (VIEW === 'cart' || VIEW === 'checkout');
   if (!ids.length){
     list.innerHTML = ''; empty.style.display = 'block'; bar.style.display = 'none';
+    const hint = $('#cartNextHint'); if (hint) hint.style.display = 'none';
     return;
   }
-  empty.style.display = 'none'; bar.style.display = 'block';
+  empty.style.display = 'none';
+  if (onStep) bar.style.display = 'block';
+  const nxt = $('#cartNextHint'); if (nxt) nxt.style.display = 'block';
   list.innerHTML = ids.map(id => {
     const i = ITEMS.find(x => x.id === +id); if (!i) return '';
     return `<div class="citem">
@@ -2069,7 +2105,11 @@ function renderCart(){
 /* Итог = вещи + доставка. Самовывоз ничего не добавляет */
 function paintTotal(){
   const sum = cartSum();
-  const c = shipCost(SHIP.method);
+  const onCk = (typeof VIEW !== 'undefined') && VIEW === 'checkout';
+
+  /* в корзине доставка ещё не выбрана — итог только по вещам.
+     на оформлении доставка уже посчитана и входит в сумму */
+  const c = onCk ? shipCost(SHIP.method) : null;
   // цена бывает null/undefined: город без тарифа или посылка тяжелее 8 кг
   const add = (c && !c.over && !c.noCity && typeof c.price === 'number') ? c.price : 0;
 
@@ -2080,6 +2120,11 @@ function paintTotal(){
     const show = add > 0;
     row.style.display = show ? 'flex' : 'none';
     if (show) $('#shipSum').textContent = money(add);
+  }
+
+  const btn = $('#checkout');
+  if (btn && !btn.disabled){
+    btn.textContent = onCk ? 'Подтвердить заказ' : 'Перейти к оформлению';
   }
 }
 
@@ -2182,10 +2227,21 @@ function checkout(){
   if (!shipReady()){
     const miss = shipMissing();
     alert('Уточни, пожалуйста: ' + miss.join(', ') + '.\n\nБез этого не получится передать заказ продавцу.');
-    const first = !SHIP.name.trim()  ? $('#fName')
-                : !SHIP.phone.trim() ? $('#fPhone')
-                : window.scrollTo(0, 0);
-    if (first && first.focus) first.focus();
+    /* ведём к тому полю, которого не хватает — не просто ругаемся */
+    let first = null;
+    if      (!(SHIP.cityCode))                              first = $('#fCity');
+    else if (SHIP.method !== 'pickup' && SHIP.type === 'pvz' && !SHIP.pvz) first = $('#pvzPick');
+    else if (SHIP.method !== 'pickup' && SHIP.type === 'door' &&
+             normStreet(SHIP.street).length <= 4)           first = $('#fStreet');
+    else if (SHIP.method !== 'pickup' && SHIP.type === 'door' &&
+             !/\d/.test(SHIP.house || ''))                   first = $('#fHouse');
+    else if (!SHIP.name.trim())                             first = $('#fName');
+    else if (!SHIP.phone.trim())                            first = $('#fPhone');
+
+    if (first){
+      try{ first.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){}
+      if (first.focus) setTimeout(() => { try{ first.focus(); }catch(e){} }, 250);
+    }
     return;
   }
 
@@ -2323,21 +2379,65 @@ function renderArchive(){
   }).join('');
 }
 
+/* какой экран показан: catalog | cart | checkout | profile */
+let VIEW = 'catalog';
+
 function go(view){
+  VIEW = view;
+
+  const isCatalog  = view === 'catalog';
+  const isCart     = view === 'cart';
+  const isCheckout = view === 'checkout';
+
   document.querySelectorAll('.nav button').forEach(b =>
-    b.classList.toggle('on', b.dataset.v === view));
-  $('#grid').style.display   = view === 'catalog' ? 'grid' : 'none';
-  $('#empty').style.display  = 'none';
-  $('#chips').style.display  = view === 'catalog' ? 'flex' : 'none';
-  document.querySelector('.search').style.display = view === 'catalog' ? 'block' : 'none';
-  $('#cartView').style.display = view === 'cart' ? 'block' : 'none';
-  $('#profView').style.display = view === 'profile' ? 'block' : 'none';
-  $('#totalBar').style.display = view === 'cart' && cartCount() ? 'block' : 'none';
-  const sb = $('#shipBox');
-  if (sb) sb.style.display = view === 'cart' && cartCount() ? 'block' : 'none';
-  if (view === 'cart') renderCart();
+    b.classList.toggle('on', b.dataset.v === view ||
+                             (isCheckout && b.dataset.v === 'cart')));
+
+  /* Шапка каталога — логотип, поиск, фильтры, сортировка — нужна только в каталоге.
+     Раньше поиск и чипы прятались, а кнопки «Фильтры» и «Сначала новые» оставались
+     висеть над корзиной и отнимали место на телефоне. */
+  ['#shopHead', '#searchBox', '#filterBar', '#chips'].forEach(sel => {
+    const el = $(sel);
+    if (el) el.style.display = isCatalog ? '' : 'none';
+  });
+
+  $('#grid').style.display     = isCatalog ? '' : 'none';
+  $('#empty').style.display    = 'none';
+  $('#cartView').style.display     = isCart ? 'block' : 'none';
+  $('#checkoutView').style.display = isCheckout ? 'block' : 'none';
+  $('#profView').style.display     = view === 'profile' ? 'block' : 'none';
+
+  /* панель с итогом живёт на обоих шагах оформления */
+  const showBar = (isCart || isCheckout) && cartCount() > 0;
+  $('#totalBar').style.display = showBar ? 'block' : 'none';
+
+  /* на оформлении прячем нижнее меню — лишние 66 px под поля и клавиатуру */
+  document.body.classList.toggle('noNav', isCheckout);
+
+  if (isCart || isCheckout) renderCart();
   if (view === 'profile') renderArchive();
-  if (view === 'catalog') render();
+  if (isCatalog) render();
+
+  if (typeof acHide === 'function') acHide();
+
+  try{ window.scrollTo(0, 0); }catch(e){}
+
+  /* системная «назад» в Telegram: с оформления — в корзину */
+  if (tg && tg.BackButton){
+    if (isCheckout){
+      tg.BackButton.show();
+      tg.BackButton.onClick(() => go('cart'));
+    } else if (!OPEN_ID){
+      tg.BackButton.hide();
+    }
+  }
+}
+
+/* кнопка внизу: в корзине ведёт на оформление, на оформлении отправляет заказ */
+function cartNext(){
+  if (VIEW === 'checkout'){ checkout(); return; }
+  if (!cartCount()) return;
+  go('checkout');
 }
 
 $('#q').addEventListener('input', render);
