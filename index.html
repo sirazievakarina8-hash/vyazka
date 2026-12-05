@@ -593,7 +593,7 @@ function archiveList(){
     .sort((a,b) => new Date(soldAt(b.id)) - new Date(soldAt(a.id)));
 }
 const $ = s => document.querySelector(s);
-const money = v => v.toLocaleString('ru-RU') + ' ₽';
+const money = v => (Number.isFinite(v) ? v.toLocaleString('ru-RU') : '0') + ' ₽';
 
   /* ── доставка: самовывоз или ПВЗ ── */
 
@@ -816,6 +816,7 @@ function pickService(svc){
   if (cityBanned(SHIP.cityCode)) return;
   SHIP.method = svc;
   SHIP.pvz = null;                       // у другой службы свои пункты
+  SHIP.type = 'pvz';                     // по умолчанию — в пункт, он дешевле
   const s = $('#pvzSearch'); if (s) s.value = '';
   saveShip(); paintMethod();
 }
@@ -833,6 +834,7 @@ function pickShop(s){
 }
 
 function pickPvz(id){
+  SHIP.type = 'pvz';            // выбрали пункт — значит получаем в пункте
   const list = PVZ[SHIP.method] || [];
   // у СДЭК ключ code, у Яндекса id — сверяем оба
   SHIP.pvz = list.find(p => String(p.code || '') === String(id) ||
@@ -1237,7 +1239,8 @@ function parcel(){
 /* Итог с доставкой — для экрана и продавцу */
 function grandTotal(){
   const c = shipCost(SHIP.method);
-  return cartSum() + ((c && !c.over) ? c.price : 0);
+  const add = (c && !c.over && !c.noCity && typeof c.price === 'number') ? c.price : 0;
+  return cartSum() + add;
 }
 
 async function loadCatalog(){
@@ -1645,7 +1648,8 @@ function renderCart(){
 function paintTotal(){
   const sum = cartSum();
   const c = shipCost(SHIP.method);
-  const add = (c && !c.over) ? c.price : 0;
+  // цена бывает null/undefined: город без тарифа или посылка тяжелее 8 кг
+  const add = (c && !c.over && !c.noCity && typeof c.price === 'number') ? c.price : 0;
 
   $('#totalSum').textContent = money(sum + add);
 
