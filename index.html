@@ -352,6 +352,94 @@
   .paydemo{background:#faf7ef;border:1px solid #efe6cf;border-radius:12px;
     padding:11px 13px;font-size:12px;line-height:1.5;color:#6b5b2e;margin-top:14px}
   .paydemo b{color:#3d3110}
+
+  /* ─────────── профиль ─────────── */
+  #profView{padding-bottom:20px}
+  .phead2{font-size:22px;font-weight:800;padding:16px 0 14px}
+
+  .pme{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);
+    border-radius:14px;padding:13px 14px}
+  .pav{width:44px;height:44px;border-radius:50%;background:#0f0f0f;color:#fff;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800}
+  .pmi{flex:1;min-width:0}
+  .pname{font-size:15px;font-weight:800;line-height:1.25;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .pphone{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .pedit{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;
+    font-family:inherit;font-size:12px;font-weight:700;color:var(--text);
+    cursor:pointer;touch-action:manipulation;flex:0 0 auto}
+
+  /* правка данных — по кнопке, чтобы профиль не выглядел анкетой */
+  .pform{display:none;gap:8px;flex-direction:column;margin-top:8px}
+  .pform.on{display:flex}
+  .pin{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:11px;
+    padding:12px 13px;font-family:inherit;font-size:14px;background:#fff;color:var(--text)}
+  .pin:focus{outline:none;border-color:#0f0f0f}
+  .pfbtns{display:flex;gap:8px}
+  .pbtn,.pbtn2{flex:1;border-radius:11px;padding:12px;font-family:inherit;
+    font-size:13px;font-weight:700;cursor:pointer;touch-action:manipulation}
+  .pbtn{background:#0f0f0f;border:1px solid #0f0f0f;color:#fff}
+  .pbtn2{background:#fff;border:1px solid var(--line);color:var(--text)}
+
+  .psec{margin-top:22px}
+  .psech{display:flex;align-items:baseline;gap:8px;font-size:12px;font-weight:800;
+    text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:10px}
+  .psech span{font-size:11.5px;font-weight:800;letter-spacing:0;text-transform:none;
+    color:#c2c2c6}
+
+  /* карточка заказа */
+  .ord{background:#fff;border:1px solid var(--line);border-radius:14px;
+    padding:12px 13px;margin-bottom:9px}
+  .ordh{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .ordn{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.2px}
+  .chip{font-size:10.5px;font-weight:800;padding:4px 8px;border-radius:20px;
+    white-space:nowrap;line-height:1.2}
+  .chip.warn{background:#fdf5e3;color:#8a6a12}
+  .chip.ok{background:#eaf7ee;color:#0a7d3f}
+  .chip.bad{background:#fdeceb;color:#b3261e}
+  .chip.mut{background:#f2f2f3;color:#6b6b70}
+
+  .ordit{display:flex;gap:10px;align-items:center;padding:6px 0}
+  .ordth{width:42px;height:52px;border-radius:8px;overflow:hidden;background:#f4f4f5;flex:0 0 auto}
+  .ordth img{width:100%;height:100%;object-fit:cover;display:block}
+  .ordt{font-size:13px;font-weight:600;line-height:1.3}
+  .ords{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .ordf{border-top:1px solid #f3f3f4;margin-top:8px;padding-top:9px;display:flex;
+    align-items:center;justify-content:space-between;gap:10px}
+  .ordtot{font-size:14.5px;font-weight:800}
+
+  /* избранное — горизонтальная лента */
+  .pfav{display:flex;gap:9px;overflow-x:auto;padding-bottom:4px;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .pfav::-webkit-scrollbar{display:none}
+  .favc{flex:0 0 108px;background:#fff;border:1px solid var(--line);
+    border-radius:12px;overflow:hidden}
+  .favth{height:118px;background:#f4f4f5;position:relative}
+  .favth img{width:100%;height:100%;object-fit:cover;display:block}
+  .favx{position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;
+    border:none;background:rgba(255,255,255,.93);color:#b3261e;font-size:12px;
+    font-weight:800;cursor:pointer;line-height:1;display:flex;align-items:center;
+    justify-content:center;touch-action:manipulation}
+  .favb{padding:7px 8px}
+  .favt{font-size:11.5px;font-weight:600;line-height:1.25;height:29px;overflow:hidden}
+  .favp{font-size:12.5px;font-weight:800;margin-top:3px}
+
+  /* пусто */
+  .pempty{background:#fafafa;border:1px dashed #e3e3e6;border-radius:12px;padding:16px;
+    text-align:center;font-size:12.5px;color:var(--muted);line-height:1.55}
+  .pempty button{margin-top:10px;border:none;background:#0f0f0f;color:#fff;
+    border-radius:9px;padding:9px 14px;font-family:inherit;font-size:12.5px;
+    font-weight:700;cursor:pointer;touch-action:manipulation}
+
+  /* доставка по умолчанию */
+  .pdata{background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 14px}
+  .pdr{display:flex;justify-content:space-between;gap:12px;padding:11px 0;
+    border-bottom:1px solid #f3f3f4;font-size:13px;line-height:1.35}
+  .pdr:last-child{border-bottom:none}
+  .pdr span{color:var(--muted);flex:0 0 auto}
+  .pdr b{font-weight:700;text-align:right;min-width:0;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .pnote{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:9px}
 </style>
 </head>
 <body>
@@ -586,22 +674,51 @@
 
 <!-- профиль -->
 <div id="profView" style="display:none" class="wrap">
-  <div style="font-size:22px;font-weight:800;padding:16px 0 14px">Профиль</div>
-  <div class="row"><span class="k">Магазин</span><span id="pShop">—</span></div>
-  <div class="row"><span class="k">Товаров</span><span id="pCount">—</span></div>
-  <div class="row"><span class="k">В корзине</span><span id="pCart">—</span></div>
-  <div class="row"><span class="k">В архиве</span><span id="pArch">—</span></div>
+  <div class="phead2">Профиль</div>
 
-  <div id="archBox" style="display:none;margin-top:18px">
-    <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;
-      color:var(--muted);margin-bottom:4px">Архив · продано</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5">
-      Вещь хранится 7 дней, потом исчезает с сайта насовсем.
+  <!-- кто я -->
+  <div class="pme">
+    <div class="pav" id="pAva">?</div>
+    <div class="pmi">
+      <div class="pname" id="pName">Гость</div>
+      <div class="pphone" id="pPhone">Телефон не указан</div>
     </div>
-    <div id="archList"></div>
+    <button class="pedit" type="button" onclick="editMe()">Изменить</button>
   </div>
-  <div style="margin-top:18px;font-size:13px;color:var(--muted);line-height:1.5">
-    Оплата после подтверждения заказа.<br>Продавец свяжется для уточнения деталей.
+
+  <div class="pform" id="pForm">
+    <input class="pin" id="pfName"  type="text" placeholder="Имя" autocomplete="name">
+    <input class="pin" id="pfPhone" type="tel"  placeholder="+7 900 000-00-00" autocomplete="tel">
+    <div class="pfbtns">
+      <button class="pbtn2" type="button" onclick="cancelMe()">Отмена</button>
+      <button class="pbtn"  type="button" onclick="saveMe()">Сохранить</button>
+    </div>
+  </div>
+
+  <!-- заказы -->
+  <div class="psec">
+    <div class="psech">Мои заказы <span id="ordCnt"></span></div>
+    <div id="ordList"></div>
+    <div class="pempty" id="ordEmpty" style="display:none">
+      Здесь появятся вещи, которые вы заказали, — со статусом, доставкой и суммой.
+      <button type="button" onclick="go('catalog')">Перейти в каталог</button>
+    </div>
+  </div>
+
+  <!-- избранное -->
+  <div class="psec">
+    <div class="psech">Избранное <span id="favCnt"></span></div>
+    <div class="pfav" id="favList"></div>
+    <div class="pempty" id="favEmpty" style="display:none">
+      Нажмите ♡ на вещи в каталоге — она сохранится здесь.
+    </div>
+  </div>
+
+  <!-- доставка -->
+  <div class="psec">
+    <div class="psech">Доставка по умолчанию</div>
+    <div class="pdata" id="pData"></div>
+    <div class="pnote">Город, адрес и способ меняются при оформлении заказа.</div>
   </div>
 </div>
 
@@ -642,6 +759,7 @@ let ITEMS = [], FILTER = 'all', CART = {}, OPEN_ID = null;
 /* ─────────── архив проданного ─────────── */
 const ARCHIVE_DAYS = 7;          // сколько дней вещь висит в архиве
 let SOLD = {};                   // id -> ISO-дата продажи
+let SERVER_SOLD = {};            // что продавец отметил проданным на сервере: правда о статусе заказа
 let MINE = {};                   // id -> ISO: заказано ЭТИМ покупателем (ждёт подтверждения)
 
 const MINE_KEY = 'vyazka_my_orders';
@@ -676,6 +794,7 @@ async function loadSold(){
     const d = await r.json();
     SOLD = {};
     (d.sold || []).forEach(s => { SOLD[s.id] = s.at; });
+    SERVER_SOLD = Object.assign({}, SOLD);
 
     // админ вернул вещь в продажу — снимаем блокировку у покупателя
     let changed = false;
@@ -1770,6 +1889,7 @@ function grandTotal(){
 
 async function loadCatalog(){
   loadMine();
+  loadOrders();
   loadShip();
   watchKeyboard();
   loadCities();
@@ -1780,8 +1900,6 @@ async function loadCatalog(){
     ITEMS = d.items || [];
     $('#shopname').textContent = d.shop || 'ВЯЗКА';
     $('#shopsub').textContent = d.subtitle || 'секонд-хенд с нотами винтажа';
-    $('#pShop').textContent = d.shop || '—';
-    $('#pCount').textContent = ITEMS.filter(i => !isSold(i)).length;
     buildChips(d.categories || []);
   }catch(e){
     $('#grid').innerHTML = '<div class="empty" style="grid-column:1/-1">Каталог не загрузился.<br>Проверь catalog.json</div>';
@@ -2139,7 +2257,6 @@ function updateBadge(){
   const n = cartCount(), d = $('#cartDot');
   d.style.display = n ? 'flex' : 'none';
   d.textContent = n;
-  $('#pCart').textContent = n;
 }
 function renderCart(){
   const list = $('#cartList'), empty = $('#cartEmpty'), bar = $('#totalBar');
@@ -2486,7 +2603,15 @@ function commitOrder(order, payment){
   });
   saveMine();
 
-  // 4. экран благодарности — показываем ВСЕГДА, что бы ни случилось выше
+  // 4. история покупок — номер, дата, статус
+  loadOrders();
+  order.no     = 'ВЯЗ-' + String(ORDERS.length + 1).padStart(4, '0');
+  order.at     = now;
+  order.status = 'new';
+  ORDERS.unshift(order);
+  saveOrders();
+
+  // 5. экран благодарности — показываем ВСЕГДА, что бы ни случилось выше
   setTimeout(() => {
     if (btn) btn.disabled = false;
     showThanks(order, { tgOk, pushOk });
@@ -2562,40 +2687,223 @@ function finishOrder(){
 }
 
 /* ── навигация ── */
-/* ─────────── экран архива ─────────── */
-function renderArchive(){
-  const box = $('#archBox'), list = $('#archList');
-  if (!box) return;
-  const arr = archiveList();
+/* ─────────── профиль покупателя ─────────── */
 
-  $('#pArch').textContent = arr.length ? arr.length + ' шт.' : 'пусто';
-  box.style.display = arr.length ? 'block' : 'none';
+/* История заказов лежит у покупателя в браузере: сервера у витрины нет.
+   Статус «подтверждён» берём не из головы, а из data/sold.json — там продавец
+   отмечает проданные вещи. Пока отметки нет, честно пишем «ждёт подтверждения». */
+const ORD_KEY = 'vyazka_orders';
+let ORDERS = [];
 
-  list.innerHTML = arr.map(i => {
-    const iso = soldAt(i.id);
-    const left = daysLeft(iso);
-    const when = new Date(iso).toLocaleDateString('ru-RU', {day:'numeric', month:'short'});
-    const ph = (i.photos && i.photos[0]) || i.photo || '';
-    const warn = left <= 2;
-    const mine = isMine(i.id);
+function loadOrders(){
+  try{ const s = localStorage.getItem(ORD_KEY); if (s) ORDERS = JSON.parse(s) || []; }
+  catch(e){ ORDERS = []; }
+}
+function saveOrders(){
+  try{ localStorage.setItem(ORD_KEY, JSON.stringify(ORDERS)); }catch(e){}
+}
 
-    // свой заказ показываем как «заказано», а не «продан»
-    const sub = mine
-      ? `Заказано ${when} · ${money(i.price)}`
-      : `Продан ${when} · ${money(i.price)}`;
-    const tail = mine
-      ? `<div class="left" style="color:#0a7d3f">ждёт подтверждения продавца</div>`
-      : `<div class="left ${warn?'warn':''}">${left === 0 ? 'удаляется сегодня' : 'удалится через ' + left + ' дн.'}</div>`;
+const ORD_ST = {
+  new:       { t:'Ждёт подтверждения', c:'warn' },
+  confirmed: { t:'Подтверждён',        c:'ok'   },
+  shipped:   { t:'Отправлен',          c:'ok'   },
+  done:      { t:'Получен',            c:'ok'   },
+  cancelled: { t:'Отменён',            c:'mut'  },
+};
 
-    return `<div class="aitem" onclick="openSheet(${i.id})">
-      <div class="ath">${ph ? `<img src="${ph}" alt="" onerror="this.remove()">` : ''}</div>
-      <div style="flex:1;min-width:0">
-        <div class="t">${esc(i.title)}</div>
-        <div class="s">${sub}</div>
-        ${tail}
+/* Все заказы: сохранённые + восстановленные из старых отметок «моё» */
+function allOrders(){
+  const out = ORDERS.slice();
+  const seen = new Set();
+  out.forEach(o => (o.items || []).forEach(it => seen.add(it.id)));
+
+  Object.entries(MINE).forEach(([id, at]) => {
+    if (seen.has(+id)) return;
+    const it = ITEMS.find(x => x.id === +id);
+    if (!it) return;
+    out.push({
+      no:'', at, status:'new', legacy:true,
+      items:[{ id:it.id, title:it.title, size:it.size, price:it.price, qty:1 }],
+      total: it.price, payment:{ mode:'unknown' }
+    });
+  });
+
+  return out.sort((a,b) => new Date(b.at || 0) - new Date(a.at || 0));
+}
+
+/* Продавец отметил все вещи заказа проданными — значит заказ подтверждён */
+function orderStatus(o){
+  if (o.status && o.status !== 'new') return o.status;
+  const ids = (o.items || []).map(i => i.id);
+  if (ids.length && ids.every(id => SERVER_SOLD[id])) return 'confirmed';
+  return 'new';
+}
+
+/* Плашка оплаты: то же, что покупатель видел на экране благодарности */
+function payChip(p){
+  p = p || {};
+  if (p.mode === 'on_receipt') return { t:'Оплата при получении', c:'mut' };
+  if (p.status === 'demo')     return { t:'Оплата не проведена',  c:'bad' };
+  if (p.status === 'paid')     return { t:'Оплачено',             c:'ok'  };
+  return null;
+}
+
+function orderPlace(o){
+  const d = o.delivery || {};
+  if (!d.method) return '';
+  if (d.method === 'pickup') return 'Самовывоз · ' + (d.point || 'магазин');
+
+  /* d.point у пункта выдачи — это служебный id, покупателю он ничего не скажет.
+     Показываем адрес, он же есть в накладной. */
+  const kind = d.kind || (d.method === 'cdek' ? 'СДЭК' : 'Яндекс');
+  const tail = d.address || d.city || '';
+  return tail ? kind + ' · ' + tail : kind;
+}
+
+function renderProfile(){
+  const name  = (SHIP.name  || '').trim();
+  const phone = (SHIP.phone || '').trim();
+
+  $('#pName').textContent  = name || 'Гость';
+  $('#pPhone').textContent = phone || 'Телефон не указан';
+  $('#pAva').textContent   = name ? name[0].toUpperCase() : '?';
+
+  renderOrders();
+  renderFavs();
+  renderData();
+}
+
+function renderOrders(){
+  const list = $('#ordList'), empty = $('#ordEmpty'), cnt = $('#ordCnt');
+  if (!list) return;
+
+  const arr = allOrders();
+  cnt.textContent = arr.length ? arr.length : '';
+  empty.style.display = arr.length ? 'none' : 'block';
+
+  list.innerHTML = arr.map(o => {
+    const st = ORD_ST[orderStatus(o)] || ORD_ST.new;
+    const pc = payChip(o.payment);
+    const when = o.at ? new Date(o.at).toLocaleDateString('ru-RU', { day:'numeric', month:'long' }) : '';
+
+    const items = (o.items || []).map(it => {
+      const cur = ITEMS.find(x => x.id === it.id);
+      const ph  = cur ? ((cur.photos && cur.photos[0]) || cur.photo || '') : '';
+      return `<div class="ordit">
+        <div class="ordth">${ph ? `<img src="${ph}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>
+        <div style="flex:1;min-width:0">
+          <div class="ordt">${esc(it.title)}</div>
+          <div class="ords">${it.size ? esc(it.size) + ' · ' : ''}${money(it.price)}</div>
+        </div>
+      </div>`;
+    }).join('');
+
+    const place = orderPlace(o);
+
+    return `<div class="ord">
+      <div class="ordh">
+        <span class="ordn">${o.no ? esc(o.no) + ' · ' : ''}${when}</span>
+        <span class="chip ${st.c}">${st.t}</span>
+      </div>
+      ${items}
+      ${place ? `<div class="ords" style="margin-top:7px">${esc(place)}</div>` : ''}
+      <div class="ordf">
+        <span>${pc ? `<span class="chip ${pc.c}">${pc.t}</span>` : ''}</span>
+        <span class="ordtot">${money(o.total)}</span>
       </div>
     </div>`;
   }).join('');
+}
+
+function renderFavs(){
+  const list = $('#favList'), empty = $('#favEmpty'), cnt = $('#favCnt');
+  if (!list) return;
+
+  const items = [...FAV].map(id => ITEMS.find(i => i.id === id)).filter(Boolean);
+  cnt.textContent = items.length ? items.length : '';
+  empty.style.display = items.length ? 'none' : 'block';
+  list.style.display  = items.length ? 'flex' : 'none';
+
+  list.innerHTML = items.map(i => {
+    const ph = (i.photos && i.photos[0]) || i.photo || '';
+    return `<div class="favc">
+      <div class="favth" onclick="openSheet(${i.id})">
+        ${ph ? `<img src="${ph}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+        <button class="favx" type="button" onclick="unfav(${i.id},event)" aria-label="Убрать из избранного">✕</button>
+      </div>
+      <div class="favb" onclick="openSheet(${i.id})">
+        <div class="favt">${esc(i.title)}</div>
+        <div class="favp">${money(i.price)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function unfav(id, ev){
+  if (ev) ev.stopPropagation();
+  FAV.delete(id);
+  saveFav();
+  if (VIEW === 'catalog') render();
+  renderFavs();
+}
+
+function renderData(){
+  const box = $('#pData');
+  if (!box) return;
+
+  const rows = [];
+  rows.push(['Способ', SHIP.method === 'pickup'
+    ? 'Самовывоз · ' + ((SHOPS[SHIP.shop] || SHOPS.mayak).name)
+    : (SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс') +
+      (SHIP.type === 'door' ? ' · курьер' : ' · пункт выдачи')]);
+
+  if (SHIP.method !== 'pickup'){
+    rows.push(['Город', SHIP.city || '—']);
+    if (SHIP.type === 'pvz'){
+      const pv = SHIP.pvz || {};
+      rows.push(['Пункт', pv.addr || pv.name || pv.code || 'не выбран']);
+    }
+    if (SHIP.type === 'door'){
+      const a = [SHIP.street, SHIP.house && ('д. ' + SHIP.house),
+                 SHIP.flat && ('кв. ' + SHIP.flat)].filter(Boolean).join(', ');
+      rows.push(['Адрес', a || '—']);
+    }
+  }
+
+  box.innerHTML = rows.map(([k,v]) =>
+    `<div class="pdr"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
+}
+
+/* ─── правка имени и телефона прямо в профиле ─── */
+function editMe(){
+  const f = $('#pForm');
+  if (!f) return;
+  $('#pfName').value  = (SHIP.name  || '').trim();
+  $('#pfPhone').value = (SHIP.phone || '').trim();
+  f.classList.add('on');
+  try{ $('#pfName').focus(); }catch(e){}
+}
+function cancelMe(){
+  const f = $('#pForm');
+  if (f) f.classList.remove('on');
+}
+function saveMe(){
+  const n = ($('#pfName').value  || '').trim();
+  const p = ($('#pfPhone').value || '').trim();
+
+  SHIP.name = n;
+  SHIP.phone = p;
+
+  /* те же поля есть на оформлении — держим их синхронными,
+     иначе saveShip() вернёт старое значение и затрёт правку */
+  const fn = $('#fName'), fp = $('#fPhone');
+  if (fn) fn.value = n;
+  if (fp) fp.value = p;
+
+  try{ localStorage.setItem(SHIP_KEY, JSON.stringify(SHIP)); }catch(e){}
+
+  cancelMe();
+  renderProfile();
 }
 
 /* какой экран показан: catalog | cart | checkout | profile */
@@ -2638,7 +2946,7 @@ function go(view){
 
   if (isStep) renderCart();
   if (isPay)  renderPay();
-  if (view === 'profile') renderArchive();
+  if (view === 'profile') renderProfile();
   if (isCatalog) render();
 
   if (typeof acHide === 'function') acHide();
