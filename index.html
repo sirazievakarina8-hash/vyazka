@@ -223,6 +223,16 @@
   .dmnote b{color:var(--text);font-weight:700}
   /* по городу доставки нет — способ один, растягиваем его */
   .dmeth.solo .dm{flex:1}
+
+  /* выбор: в пункт выдачи или курьером */
+  .dtype{display:flex;gap:6px;margin-bottom:10px;background:#f4f4f5;
+    padding:4px;border-radius:11px}
+  .dt{flex:1;border:none;background:none;font-family:inherit;font-size:12.5px;
+    font-weight:700;color:var(--muted);padding:9px 6px;border-radius:8px;
+    cursor:pointer;touch-action:manipulation;-webkit-appearance:none;
+    display:flex;align-items:center;justify-content:center;gap:5px}
+  .dt.on{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .dti{font-size:13px}
   .shoph{display:flex;align-items:center;gap:10px;padding:13px 14px;border:1.5px solid var(--line);
     border-radius:12px;margin-bottom:8px;background:#fff;cursor:pointer;touch-action:manipulation}
   .shoph.on{border-color:#0a7d3f;background:#f1faf4}
@@ -379,23 +389,24 @@
       </div>
     </div>
 
-    <!-- ШАГ 2: способ -->
+    <!-- ШАГ 2: как получить -->
     <div class="stp" id="stepMethod">
       <div class="stn"><span class="stnum">2</span> Как получить</div>
       <div class="stb">
-        <div class="dmeth">
+        <div class="dmeth" id="svcRow">
           <button class="dm on" id="dmPickup" onclick="pickMethod('pickup')">
             <span class="dmi">🏬</span><span class="dmt">Самовывоз</span><span class="dms">бесплатно</span>
           </button>
-          <button class="dm" id="dmYa" onclick="pickMethod('yandex')">
-            <span class="dmi">📦</span><span class="dmt">Яндекс</span><span class="dms">ПВЗ</span>
+          <button class="dm" id="dmCdek" onclick="pickService('cdek')">
+            <span class="dmi">🚚</span><span class="dmt">СДЭК</span><span class="dms">по России</span>
           </button>
-          <button class="dm" id="dmCdek" onclick="pickMethod('cdek')">
-            <span class="dmi">🚚</span><span class="dmt">СДЭК</span><span class="dms">ПВЗ</span>
+          <button class="dm" id="dmYa" onclick="pickService('yandex')">
+            <span class="dmi">📦</span><span class="dmt">Яндекс</span><span class="dms">по России</span>
           </button>
         </div>
         <div class="dmnote" id="dmNote"></div>
 
+        <!-- самовывоз -->
         <div id="pickupBox">
           <div class="shoph" data-shop="mayak" onclick="pickShop('mayak')">
             <div class="shc"><b>Маяковского, 22-24</b><span>цокольный этаж · 12:00–22:00</span></div>
@@ -408,17 +419,39 @@
           <div class="hint">Напишем, когда можно забрать — обычно в тот же день.</div>
         </div>
 
-        <!-- пункт выдачи: сворачивается после выбора -->
-        <div id="pvzBox" style="display:none">
-          <div class="pvzchosen" id="pvzChosen" style="display:none" onclick="openPvz()">
-            <div class="pvc"><b id="pvzChosenAddr">—</b><span id="pvzChosenMeta">—</span></div>
-            <div class="pve">изменить</div>
+        <!-- доставка: пункт или курьер -->
+        <div id="deliveryBox" style="display:none">
+
+          <div class="dtype" id="dtypeRow">
+            <button class="dt on" id="dtPvz" onclick="pickType('pvz')">
+              <span class="dti">📍</span> В пункт выдачи
+            </button>
+            <button class="dt" id="dtDoor" onclick="pickType('door')">
+              <span class="dti">🚪</span> Курьером до адреса
+            </button>
           </div>
-          <div id="pvzPick">
-            <input class="fld" id="pvzSearch" placeholder="Улица, метро, район…"
-              autocomplete="off" oninput="pvzFilter()">
-            <div class="pvzlist" id="pvzList"></div>
-            <div class="hint" id="pvzHint">Выбери пункт выдачи</div>
+
+          <!-- пункт выдачи -->
+          <div id="pvzBox" style="display:none">
+            <div class="pvzchosen" id="pvzChosen" style="display:none" onclick="openPvz()">
+              <div class="pvc"><b id="pvzChosenAddr">—</b><span id="pvzChosenMeta">—</span></div>
+              <div class="pve">изменить</div>
+            </div>
+            <div id="pvzPick">
+              <input class="fld" id="pvzSearch" placeholder="Улица, метро, район…"
+                autocomplete="off" oninput="pvzFilter()">
+              <div class="pvzlist" id="pvzList"></div>
+              <div class="hint" id="pvzHint">Выбери пункт выдачи</div>
+            </div>
+          </div>
+
+          <!-- курьером -->
+          <div id="doorBox" style="display:none">
+            <input class="fld" id="fStreet" placeholder="Улица и дом" autocomplete="address-line1"
+              enterkeyhint="next" oninput="saveShip()">
+            <input class="fld" id="fFlat" placeholder="Квартира или офис (если нужно)"
+              autocomplete="address-line2" enterkeyhint="done" oninput="saveShip()">
+            <div class="hint" id="doorHint">Курьер позвонит за час до приезда.</div>
           </div>
         </div>
       </div>
@@ -435,7 +468,6 @@
       </div>
     </div>
 
-    <!-- что едет: вес и цена -->
     <div id="shipPrice" style="display:none"></div>
   </div>
 </div>
@@ -577,7 +609,10 @@ const SHOPS = {
               note:'метро Сенная площадь', hours:'12:00-22:00' }
 };
 
-let SHIP = { method:'pickup', shop:'mayak', pvz:null, name:'', phone:'',
+/* method — способ: pickup | cdek | yandex
+   type   — для доставки: pvz (в пункт) | door (курьером до адреса) */
+let SHIP = { method:'pickup', type:'pvz', shop:'mayak', pvz:null,
+             name:'', phone:'', street:'', flat:'',
              city:null, cityCode:null };
 
 /* Города, куда посылку не отправляем — только самовывоз из магазина.
@@ -679,7 +714,7 @@ async function loadPvzFor(cityCode){
 
   const [cdek, ya] = await Promise.all([
     getJson('data/pvz/' + cityCode + '.json'),
-    getJson('data/pvz_yandex.json')
+    getJson('data/pvz_y/' + cityCode + '.json')
   ]);
 
   PVZ.cdek = (cdek || []).map(p => ({
@@ -687,15 +722,12 @@ async function loadPvzFor(cityCode){
     type: p.t, reception: p.r === 1
   }));
 
-  // Яндекс: один общий файл, отбираем точки нужного города
-  const cityName = (SHIP.city || '').toLowerCase().trim();
+  // Яндекс: файл этого города, точки уже в виде [id, адрес]
   PVZ.yandex = (ya || [])
-    .filter(p => (p.c || '').toLowerCase().trim() === cityName)
-    // внутри города доставки нет — точки не нужны
-    .filter(p => !cityBanned(SHIP.cityCode))
-    .map(p => ({
-      id: p.id, addr: p.addr, name: p.op || 'Пункт выдачи',
-      code: p.id, work: '', metro: ''
+    .filter(() => !cityBanned(SHIP.cityCode))
+    .map(r => ({
+      id: r[0], code: r[0], addr: r[1],
+      name: 'Пункт выдачи Яндекс', work: '', metro: ''
     }));
 }
 
@@ -755,24 +787,43 @@ function loadShip(){
   }catch(e){}
   const set = (id, v) => { const el = $(id); if (el) el.value = v || ''; };
   set('#fName', SHIP.name); set('#fPhone', SHIP.phone);
+  set('#fStreet', SHIP.street); set('#fFlat', SHIP.flat);
   if (SHIP.city){ const c = $('#fCity'); if (c) c.value = SHIP.city; }
   if (SHIP.cityCode){ PVZ_CITY = null; loadPvzFor(SHIP.cityCode).then(paintMethod); }
   paintMethod();
 }
 
 function saveShip(){
-  SHIP.name  = (($('#fName')  || {}).value || '');
-  SHIP.phone = (($('#fPhone') || {}).value || '');
+  SHIP.name   = (($('#fName')   || {}).value || '');
+  SHIP.phone  = (($('#fPhone')  || {}).value || '');
+  SHIP.street = (($('#fStreet') || {}).value || '');
+  SHIP.flat   = (($('#fFlat')   || {}).value || '');
   const ci = $('#fCity'); if (ci && ci.value && !SHIP.city) SHIP.city = ci.value;
   try{ localStorage.setItem(SHIP_KEY, JSON.stringify(SHIP)); }catch(e){}
 }
 
+/* выбор самовывоза */
 function pickMethod(m){
-  // попытка включить доставку там, где её нет — молча оставляем самовывоз
   if (m !== 'pickup' && cityBanned(SHIP.cityCode)) return;
   SHIP.method = m;
   SHIP.pvz = null;
   const s = $('#pvzSearch'); if (s) s.value = '';
+  saveShip(); paintMethod();
+}
+
+/* выбор службы доставки: СДЭК или Яндекс */
+function pickService(svc){
+  if (cityBanned(SHIP.cityCode)) return;
+  SHIP.method = svc;
+  SHIP.pvz = null;                       // у другой службы свои пункты
+  const s = $('#pvzSearch'); if (s) s.value = '';
+  saveShip(); paintMethod();
+}
+
+/* выбор: в пункт выдачи или курьером до адреса */
+function pickType(t){
+  SHIP.type = t;
+  if (t === 'pvz'){ /* пункт нужен */ }
   saveShip(); paintMethod();
 }
 
@@ -792,43 +843,40 @@ function pickPvz(id){
 
 function paintMethod(){
   const banned = cityBanned(SHIP.cityCode);
+  const isDelivery = SHIP.method === 'cdek' || SHIP.method === 'yandex';
 
-  // по городу доставки нет — принудительно самовывоз
-  if (banned && SHIP.method !== 'pickup'){
-    SHIP.method = 'pickup';
-    SHIP.pvz = null;
-    saveShip();
+  // в Питере доставки нет — только самовывоз
+  if (banned && isDelivery){
+    SHIP.method = 'pickup'; SHIP.pvz = null; saveShip();
   }
 
   const pickup = SHIP.method === 'pickup';
-  const a = $('#dmPickup'), b = $('#dmYa'), c = $('#dmCdek');
 
-  // кнопки доставки просто убираем, а не гасим — чтобы не было соблазна нажать
+  // кнопки служб
+  const a = $('#dmPickup'), b = $('#dmYa'), c = $('#dmCdek');
   if (b) b.style.display = banned ? 'none' : '';
   if (c) c.style.display = banned ? 'none' : '';
-  const row = document.querySelector('.dmeth');
-  if (row) row.classList.toggle('solo', banned);
-
-  const note = $('#dmNote');
-  if (note){
-    if (banned){
-      note.className = 'dmnote on';
-      note.innerHTML = '<b>По Санкт-Петербургу — только самовывоз.</b><br>' +
-        'Доставку отправляем по Ленинградской области и другим регионам. ' +
-        'Выбери другой город, если вещь едет не по городу.';
-    }else{
-      note.className = 'dmnote';
-      note.innerHTML = '';
-    }
-  }
+  const row = $('#svcRow'); if (row) row.classList.toggle('solo', banned);
 
   if (a) a.classList.toggle('on', pickup);
   if (b) b.classList.toggle('on', SHIP.method === 'yandex');
   if (c) c.classList.toggle('on', SHIP.method === 'cdek');
 
+  // пояснение про Питер
+  const note = $('#dmNote');
+  if (note){
+    if (banned){
+      note.className = 'dmnote on';
+      note.innerHTML = '<b>По Санкт-Петербургу — только самовывоз.</b><br>' +
+        'Доставку отправляем по Ленинградской области и другим регионам.';
+    }else{
+      note.className = 'dmnote'; note.innerHTML = '';
+    }
+  }
+
+  // блоки
   const pb = $('#pickupBox'); if (pb) pb.style.display = pickup ? 'block' : 'none';
-  const vb = $('#pvzBox');    if (vb) vb.style.display = pickup ? 'none'  : 'block';
-  paintPvzChosen();
+  const db = $('#deliveryBox'); if (db) db.style.display = pickup ? 'none' : 'block';
 
   if (pickup){
     document.querySelectorAll('#pickupBox .shoph').forEach(el => {
@@ -837,11 +885,71 @@ function paintMethod(){
       const x = el.querySelector('.shx');
       if (x) x.textContent = on ? '\u2713' : '';
     });
-  } else {
-    renderPvz();
+  }else{
+    // пункт или курьер
+    const pvzOn = SHIP.type === 'pvz';
+    const t1 = $('#dtPvz'), t2 = $('#dtDoor');
+    if (t1) t1.classList.toggle('on', pvzOn);
+    if (t2) t2.classList.toggle('on', !pvzOn);
+    const vb = $('#pvzBox'); if (vb) vb.style.display = pvzOn ? 'block' : 'none';
+    const ob = $('#doorBox'); if (ob) ob.style.display = pvzOn ? 'none' : 'block';
+    if (pvzOn) { paintPvzChosen(); renderPvz(); }
   }
+
   paintShipCost();
   paintTotal();
+}
+
+/* Показать цену — покупатель видит её сразу, до ввода данных */
+function paintShipCost(){
+  const el = $('#shipPrice');
+  if (!el) return;
+
+  if (SHIP.method === 'pickup'){
+    el.style.display = 'flex';
+    const s = SHOPS[SHIP.shop] || SHOPS.mayak;
+    el.innerHTML = '<div><div class="sl">Самовывоз</div>' +
+      '<div class="sf">' + esc(s.name) + ' · ' + s.hours + '</div></div>' +
+      '<div class="sv" style="color:#0a7d3f">бесплатно</div>';
+    return;
+  }
+
+  const c = shipCost(SHIP.method);
+  const svcName = SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс';
+  const how = SHIP.type === 'door' ? 'курьером' : 'в пункт выдачи';
+
+  if (!c){
+    if (cityBanned(SHIP.cityCode)){
+      el.style.display = 'flex';
+      el.innerHTML = '<div><div class="sl">Доставка</div>' +
+        '<div class="sf">По городу не отправляем</div></div>' +
+        '<div class="sv" style="color:var(--muted)">только самовывоз</div>';
+    }else{
+      el.style.display = 'none';
+    }
+    return;
+  }
+
+  el.style.display = 'flex';
+
+  if (c.over){
+    el.innerHTML = '<div><div class="sl">' + svcName + ' · ' + how + '</div>' +
+      '<div class="sf">Больше ' + RATE_MAX + ' кг — напиши нам</div></div>' +
+      '<div class="sv" style="color:#c0392b">уточним</div>';
+    return;
+  }
+  if (c.noCity){
+    el.innerHTML = '<div><div class="sl">' + svcName + ' · ' + how + '</div>' +
+      '<div class="sf">Сюда возим по индивидуальному расчёту</div></div>' +
+      '<div class="sv" style="color:var(--muted)">уточним</div>';
+    return;
+  }
+
+  const p = parcel();
+  const days = (c.days && c.days[0]) ? ' · ' + c.days[0] + '–' + c.days[1] + ' дн' : '';
+  el.innerHTML = '<div><div class="sl">' + svcName + ' · ' + how + days + '</div>' +
+    '<div class="sf">' + esc(SHIP.city || '') + ' · посылка ' + p.billed.toFixed(1) + ' кг</div></div>' +
+    '<div class="sv">' + money(c.price) + '</div>';
 }
 
 /* Выбранный пункт показываем строкой, список прячем — экран не завален */
@@ -952,133 +1060,94 @@ const VOL_DIV = 5000;        // делитель объёмного веса С�
 
 /* Тарифы: посчитаны через API СДЭК 05.12.2026, СПб → ПВЗ СПб.
    tariff 136 — сдаёшь в пункт, 138 — курьер забирает из магазина. */
-/* Цены СДЭК по городам — файл data/ship-rates.json, посчитан через API.
-   bands — ступени веса в граммах, data[город] = { p:[цены], d:[срок] } */
-const RATE_BANDS = [500,2000,4000,6000,8000,10000,15000,20000];
-const RATE_MAX = 20;
-let RATES = null;
+/* Цены доставки.
+   СДЭК: data/ship-rates.json — посчитан через API по каждому городу,
+   отдельно «в пункт» (p) и «до адреса» (c).
+   Яндекс: data/ship-yandex.json — цена по адресу города.
+
+   Считаем не на клиенте, потому что браузеру закрыт CORS к обоим API,
+   а ключи нельзя держать в открытом коде. */
+
+const RATE_BANDS = [1000, 2000, 4000, 8000];   // ступени веса, граммы
+const RATE_MAX = 8;
+let RATES = null, YA_RATES = null;
 
 async function loadRates(){
-  if (RATES) return RATES;
-  RATES = (await getJson('data/ship-rates.json')) || { data:{} };
+  if (!RATES){
+    RATES = (await getJson('data/ship-rates.json')) || { data:{} };
+    YA_RATES = (await getJson('data/ship-yandex.json')) || {};
+  }
   return RATES;
 }
 
-/* Цена СДЭК для города и веса. Если города нет в таблице — считаем как по Москве,
-   чтобы покупатель не увидел пустоту; продавец уточнит при подтверждении. */
-function cdekPrice(cityCode, billedKg){
+/* Цена СДЭК по городу и весу. mode: 'p' — в пункт, 'c' — до адреса. */
+function cdekPrice(code, billedKg, mode){
   if (!RATES || !RATES.data) return null;
-  const row = RATES.data[String(cityCode)];
-  if (!row || !row.p) return null;
+  const row = RATES.data[String(code)];
+  if (!row) return null;
+  const arr = row[mode || 'p'];
+  if (!arr) return null;
 
   const grams = billedKg * 1000;
+  if (grams > RATE_BANDS[RATE_BANDS.length-1]) return null;
+
+  // ищем ступень, в которую попадает вес
   let i = RATE_BANDS.findIndex(b => grams <= b);
-  if (i < 0) return null;                    // тяжелее 20 кг
-  return { price: row.p[i], days: row.d };
-}
+  if (i < 0) i = RATE_BANDS.length - 1;
 
-/* Что именно едет: из корзины достаём тип и количество */
-function parcelItems(){
-  return Object.entries(CART).map(([id, qty]) => {
-    const it = ITEMS.find(x => x.id === +id);
-    return it ? { type: it.type || '', qty: qty } : null;
-  }).filter(Boolean);
-}
-
-/* Вес и объём. Вещи лежат стопкой — объём складывается, габариты растут по высоте */
-function parcel(){
-  const list = parcelItems();
-  let grams = PACK_GR, vol = 0, maxL = 0, maxW = 0;
-
-  for (const p of list){
-    const g = GARMENT[p.type] || { w:400, box:[30,24,6] };
-    const q = p.qty || 1;
-    grams += g.w * q;
-    vol   += g.box[0] * g.box[1] * g.box[2] * q;
-    maxL = Math.max(maxL, g.box[0]);
-    maxW = Math.max(maxW, g.box[1]);
+  // если точной ступени нет — берём ближайшую с ценой
+  for (let k = i; k < RATE_BANDS.length; k++){
+    if (arr[k]) return { price: arr[k], days: row.d && row.d.length ? row.d : null };
   }
-
-  vol = vol * 1.15;                          // воздух в упаковке
-  const volKg  = vol / VOL_DIV;
-  const realKg = grams / 1000;
-  const billed = Math.max(realKg, volKg);    // СДЭК берёт большее
-  return { grams, billed, realKg, volKg, maxL, maxW };
+  for (let k = i - 1; k >= 0; k--){
+    if (arr[k]) return { price: arr[k], days: row.d && row.d.length ? row.d : null };
+  }
+  return null;
 }
 
-/* Цена доставки по СДЭК: город + объёмный вес */
+/* Цена Яндекса по названию города */
+function yandexPrice(cityName){
+  if (!YA_RATES) return null;
+  const r = YA_RATES[cityName];
+  if (!r || !r.p) return null;
+  return { price: r.p, days: r.d ? [r.d, r.d] : null };
+}
+
+/* Цена доставки по выбранной службе и способу */
 function shipCost(method){
   if (method === 'pickup') return 0;
-  if (!SHIP.cityCode) return null;            // город не выбран — цену не знаем
+  if (!SHIP.cityCode) return null;
+  if (cityBanned(SHIP.cityCode)) return null;
 
   const p = parcel();
+  const mode = SHIP.type === 'door' ? 'c' : 'p';
 
   if (method === 'cdek'){
-    const r = cdekPrice(SHIP.cityCode, p.billed);
+    const r = cdekPrice(SHIP.cityCode, p.billed, mode);
     if (!r) return { over: p.billed > RATE_MAX, kg: p.billed, noCity: p.billed <= RATE_MAX };
     return { price: r.price, kg: p.billed, days: r.days };
   }
 
-  // Яндекс: считаем по той же сетке, наценка за их сеть
-  const r = cdekPrice(SHIP.cityCode, p.billed);
-  if (!r) return { over: p.billed > RATE_MAX, kg: p.billed, noCity: p.billed <= RATE_MAX };
-  return { price: Math.round(r.price * 1.15), kg: p.billed, days: r.days };
-}
-
-/* Показать цену — покупатель должен видеть её сразу, до ввода данных */
-function paintShipCost(){
-  const el = $('#shipPrice');
-  if (!el) return;
-
-  if (SHIP.method === 'pickup'){
-    el.style.display = 'flex';
-    const s = SHOPS[SHIP.shop] || SHOPS.mayak;
-    el.innerHTML = '<div><div class="sl">Самовывоз</div>' +
-      '<div class="sf">' + esc(s.name) + ' · ' + s.hours + '</div></div>' +
-      '<div class="sv" style="color:#0a7d3f">бесплатно</div>';
-    return;
+  if (method === 'yandex'){
+    const r = yandexPrice(SHIP.city);
+    if (!r) return { over: p.billed > RATE_MAX, kg: p.billed, noCity: p.billed <= RATE_MAX };
+    // базовая цена — за 2 кг; тяжелее считаем пропорционально, легче не дешевле
+    const base = Math.max(2, p.billed);
+    const price = Math.round(r.price * base / 2 / 10) * 10;
+    return { price, kg: p.billed, days: r.days };
   }
 
-  const c = shipCost(SHIP.method);
-  if (!c){
-    // город выбран, но доставки в него нет — говорим прямо
-    if (cityBanned(SHIP.cityCode) && SHIP.method !== 'pickup'){
-      el.style.display = 'flex';
-      el.innerHTML = '<div><div class="sl">Доставка</div>' +
-        '<div class="sf">По городу не отправляем</div></div>' +
-        '<div class="sv" style="color:var(--muted)">только самовывоз</div>';
-    }else{
-      el.style.display = 'none';
-    }
-    return;
-  }
-
-  el.style.display = 'flex';
-
-  if (c.over){
-    el.innerHTML = '<div><div class="sl">Доставка</div>' +
-      '<div class="sf">Больше ' + RATE_MAX + ' кг — напиши нам</div></div>' +
-      '<div class="sv" style="color:#c0392b">уточним</div>';
-    return;
-  }
-  if (c.noCity){
-    // в маленькие и дальние города экономичного тарифа нет — только дорогой экспресс
-    el.innerHTML = '<div><div class="sl">Доставка</div>' +
-      '<div class="sf">Сюда возим по индивидуальному расчёту</div></div>' +
-      '<div class="sv" style="color:var(--muted)">уточним</div>';
-    return;
-  }
-
-  const p = parcel();
-  el.innerHTML = '<div><div class="sl">Доставка · ' + c.days[0] + '–' + c.days[1] + ' дн</div>' +
-    '<div class="sf">' + esc(SHIP.city || '') + ' · посылка ' + p.billed.toFixed(1) + ' кг</div></div>' +
-    '<div class="sv">' + money(c.price) + '</div>';
+  return null;
 }
 
 function shipReady(){
   if (!SHIP.name.trim() || !SHIP.phone.trim()) return false;
   if (SHIP.method === 'pickup') return !!SHOPS[SHIP.shop];
   if (!SHIP.cityCode || cityBanned(SHIP.cityCode)) return false;
+
+  if (SHIP.type === 'door'){
+    return SHIP.street.trim().length >= 5;      // улица и дом
+  }
   return !!SHIP.pvz;
 }
 
@@ -1086,10 +1155,16 @@ function shipMissing(){
   const m = [];
   if (!SHIP.name.trim())  m.push('имя');
   if (!SHIP.phone.trim()) m.push('телефон');
+
   if (SHIP.method === 'pickup'){
     if (!SHOPS[SHIP.shop]) m.push('магазин');
-  } else if (!SHIP.cityCode){
-    m.push('город');
+    return m;
+  }
+
+  if (!SHIP.cityCode) m.push('город');
+
+  if (SHIP.type === 'door'){
+    if (SHIP.street.trim().length < 5) m.push('адрес');
   } else if (!SHIP.pvz){
     m.push('пункт выдачи');
   }
@@ -1097,30 +1172,66 @@ function shipMissing(){
 }
 
 function shipData(){
+  const c = shipCost(SHIP.method);
+  const p = parcel();
+
   const d = {
     method: SHIP.method,
     service: SHIP.method,
+    type: SHIP.method === 'pickup' ? 'pickup' : SHIP.type,
     name: SHIP.name.trim(),
     phone: SHIP.phone.trim(),
-    city: 'Санкт-Петербург'
+    city: SHIP.method === 'pickup' ? 'Санкт-Петербург' : (SHIP.city || ''),
+    kg: p.billed,
+    price: (c && !c.over && !c.noCity) ? c.price : null
   };
+
   if (SHIP.method === 'pickup'){
     const s = SHOPS[SHIP.shop] || SHOPS.mayak;
     d.address = s.addr;
     d.point   = s.name;
     d.kind    = 'Самовывоз';
-  } else {
-    const p = SHIP.pvz || {};
-    d.address = p.addr || '';
-    d.point   = p.code || p.id || '';
-    d.kind    = SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс';
-    d.pvzName = p.name || '';
+    return d;
+  }
 
-    const c = shipCost(SHIP.method);
-    if (c && !c.over){ d.price = c.price; d.kg = c.kg; }
-    else if (c && c.over){ d.price = null; d.kg = c.kg; }
+  d.kind = SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс';
+
+  if (SHIP.type === 'door'){
+    d.kind += ' · курьером';
+    d.address = (SHIP.city ? SHIP.city + ', ' : '') + SHIP.street.trim() +
+                (SHIP.flat.trim() ? ', ' + SHIP.flat.trim() : '');
+    d.point = '';
+  }else{
+    d.kind += ' · ПВЗ';
+    const pv = SHIP.pvz || {};
+    d.address = pv.addr || '';
+    d.point   = pv.code || pv.id || '';
+    d.pvzName = pv.name || '';
   }
   return d;
+}
+
+/* Считаю объёмный вес: одежда лёгкая, но габаритная — везём по объёму */
+function parcel(){
+  const ids = Object.keys(CART);
+  let w = 0, vol = 0;
+
+  ids.forEach(id => {
+    const it = (ITEMS || []).find(x => String(x.id) === String(id)) || {};
+    const q  = CART[id] || 1;
+    const g  = GARMENT[it.category] || { w: 400, box: [32, 26, 7] };
+    w   += (g.w || 400) * q;
+    const b = g.box || [32, 26, 7];
+    vol += (b[0] * b[1] * b[2]) * q;
+  });
+
+  // упаковка: пакет и скотч
+  w += 120;
+  vol += 1200;
+
+  const volKg = vol / 5000;                       // объёмный вес
+  const billed = Math.max(w / 1000, volKg, 0.5);  // не меньше полукило
+  return { fact: w / 1000, billed: Math.round(billed * 10) / 10 };
 }
 
 /* Итог с доставкой — для экрана и продавцу */
