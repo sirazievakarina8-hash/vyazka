@@ -118,11 +118,38 @@
     text-decoration:underline;text-underline-offset:2px}
 
   /* ─────────── категории на главной ─────────── */
-  /* 7 плиток: три в ряд, последняя по центру — так не выглядит поломкой */
-  .cats{display:flex;flex-wrap:wrap;justify-content:center;gap:13px 10px;margin:2px 0 12px}
-  .cat{flex:0 0 calc((100% - 20px) / 3);max-width:150px}
-  .cat{background:none;border:none;padding:0;font-family:inherit;cursor:pointer;
-    display:block;touch-action:manipulation}
+  /* карусель на цилиндре: одна плитка впереди, соседние уходят в перспективу */
+  .cats{--cw:min(160px,43vw);position:relative;margin:6px 0 14px;
+    height:calc(var(--cw) * 1.26);
+    perspective:calc(var(--cw) * 3.8);perspective-origin:50% 46%;
+    transform-style:preserve-3d;touch-action:pan-y;user-select:none;
+    -webkit-user-select:none}
+  .cat{position:absolute;left:50%;top:50%;width:var(--cw);height:var(--cw);
+    background:none;border:none;padding:0;font-family:inherit;cursor:pointer;
+    display:block;touch-action:pan-y;transform-origin:50% 50%;
+    backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    will-change:transform,opacity}
+  .cats.drag .cat{cursor:grabbing}
+  /* карусель живёт по горизонтали — вертикальный скролл не трогаем */
+
+  /* стрелки по краям */
+  .cararr{position:absolute;top:50%;transform:translateY(-50%);z-index:300;
+    width:30px;height:40px;padding:0;border:none;border-radius:11px;
+    background:rgba(255,255,255,.84);color:#22323d;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 4px 14px -6px rgba(16,26,34,.34), 0 0 0 1px rgba(16,26,34,.06);
+    transition:opacity .15s}
+  .cararr.l{left:0}
+  .cararr.r{right:0}
+  .cararr:active{background:#fff}
+  .cararr[disabled]{opacity:.28;pointer-events:none}
+
+  /* одна-две категории — карусель не нужна, раскладываем просто */
+  .cats.flat{display:flex;justify-content:center;gap:14px;height:auto;
+    perspective:none;transform-style:flat;touch-action:auto}
+  .cats.flat .cat{position:relative;left:auto;top:auto;transform:none!important;
+    opacity:1!important;visibility:visible!important;z-index:auto!important}
+  .cats.flat .cararr{display:none}
   .cat svg text{font-family:'Child',cursive}
   /* ── плитка: матовое стекло над размытым фото вещи ── */
   .cat .box{position:relative;width:100%;aspect-ratio:1;border-radius:17px;overflow:hidden;
@@ -130,14 +157,13 @@
     transition:transform .12s;isolation:isolate;
     box-shadow:0 1px 2px rgba(16,26,34,.06), 0 6px 16px -8px rgba(16,26,34,.22)}
   .cat .box .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
-    filter:blur(6px) saturate(1.28) brightness(1.04);transform:scale(1.16)}
+    filter:blur(7px) saturate(1.28) brightness(1.04);transform:scale(1.16)}
   .cat .box .frost{position:absolute;inset:0;
     background:
       linear-gradient(154deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.36) 46%,
                       rgba(247,250,253,.48) 100%),
       radial-gradient(115% 85% at 18% -10%,rgba(255,255,255,.50),rgba(255,255,255,0) 62%);
-    backdrop-filter:blur(2px) saturate(1.1);
-    -webkit-backdrop-filter:blur(2px) saturate(1.1);
+    /* без backdrop-filter: на 3D-слое Safari рисует карточки плоскими */
     box-shadow:inset 0 1px 0 rgba(255,255,255,.95),
                inset 0 -1px 0 rgba(255,255,255,.55),
                inset 1px 0 0 rgba(255,255,255,.55),
@@ -177,8 +203,7 @@
     .stile{height:210px;border-radius:16px}
     .stile .nm{font-size:15px;left:12px;right:12px;bottom:28px;letter-spacing:.09em}
     .stile .ct{font-size:12px;left:12px;bottom:11px}
-    .cats{gap:16px}
-    .cat{flex:0 0 124px;max-width:124px}
+    .cats{--cw:178px}
     .cat .box{border-radius:20px}
 
     .garr{width:46px;height:46px}
@@ -2247,8 +2272,21 @@ function buildCats(){
   };
 
   /* показываем только то, что реально есть в наличии */
-  box.innerHTML = CATS.filter(c => cnt[c.t]).map(c => `
-    <button class="cat" type="button" aria-label="${c.n}" onclick="openCat('${c.t}')">
+  const shown = CATS.filter(c => cnt[c.t]);
+
+  const arrow = (cls, d, label) => `
+    <button class="cararr ${cls}" type="button" aria-label="${label}" onclick="carGo(${d})">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+           stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="${cls === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>
+    </button>`;
+
+  box.classList.toggle('flat', shown.length < 3);
+  box.innerHTML =
+    (shown.length > 2 ? arrow('l', -1, 'Предыдущая категория') + arrow('r', 1, 'Следующая категория') : '') +
+    shown.map((c, i) => `
+    <button class="cat" type="button" data-i="${i}" aria-label="${c.n}"
+            onclick="openCat('${c.t}')">
       <span class="box">
         ${(() => { const ph = catPhoto(c.t);
             return ph ? `<img class="bg" src="${ph}" alt="" loading="lazy" onerror="this.remove()">` : ''; })()}
@@ -2257,8 +2295,128 @@ function buildCats(){
       </span>
     </button>`).join('');
 
+  carReset();
+
   const all = $('#catAllN');
   if (all) all.textContent = '· ' + avail.length + ' ' + plural(avail.length, 'вещь', 'вещи', 'вещей');
+}
+
+/* ───────────── карусель категорий ───────────── */
+const CAR = { pos:0, target:0, raf:0, drag:null, moved:0 };
+const CAR_SPREAD = 32;      // угол между соседними плитками, градусы
+const CAR_R      = 1.7;     // радиус цилиндра в ширинах плитки
+
+function carCards(){ const b = $('#cats'); return b ? [...b.querySelectorAll('.cat')] : []; }
+function carReduce(){ return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
+function carRender(){
+  const cards = carCards(), n = cards.length;
+  if (!n || $('#cats').classList.contains('flat')) return;
+  const cw = cards[0].offsetWidth || 150;
+  const R = cw * CAR_R;
+  cards.forEach((el, i) => {
+    let d = i - CAR.pos;
+    d = ((d % n) + n) % n;            // по кругу
+    if (d > n / 2) d -= n;
+    const th = d * CAR_SPREAD;
+    const rad = th * Math.PI / 180;
+    const z = Math.cos(rad) * R, x = Math.sin(rad) * R;
+    el.style.transform =
+      `translate(-50%,-50%) translateX(${x.toFixed(2)}px) ` +
+      `translateZ(${(z - R).toFixed(2)}px) rotateY(${(-th * 0.92).toFixed(2)}deg)`;
+    const a = Math.abs(d);
+    el.style.opacity   = (1 - Math.min(0.62, a * 0.32)).toFixed(3);
+    el.style.visibility = a > 2.2 ? 'hidden' : 'visible';
+    el.style.zIndex     = String(200 - Math.round(a * 40));
+    el.style.pointerEvents = a > 2.2 ? 'none' : 'auto';
+  });
+}
+
+function carTick(){
+  CAR.raf = 0;
+  const n = carCards().length;
+  if (!n) return;
+  const diff = CAR.target - CAR.pos;
+  if (Math.abs(diff) < 0.002){
+    CAR.pos = CAR.target = ((CAR.target % n) + n) % n;   // нормализуем, чтобы не росло
+    carRender(); return;
+  }
+  CAR.pos += diff * 0.19;
+  carRender();
+  CAR.raf = requestAnimationFrame(carTick);
+}
+
+function carGo(delta){
+  const n = carCards().length;
+  if (n < 1) return;
+  if (carReduce()){ CAR.pos = CAR.target = ((CAR.target + delta) % n + n) % n; carRender(); return; }
+  CAR.target += delta;
+  if (!CAR.raf) CAR.raf = requestAnimationFrame(carTick);
+}
+
+function carReset(){
+  CAR.pos = CAR.target = 0; CAR.moved = 0;
+  if (CAR.raf){ cancelAnimationFrame(CAR.raf); CAR.raf = 0; }
+  carInit(); carRender();
+}
+
+function carInit(){
+  const box = $('#cats');
+  if (!box || box.dataset.carInit) return;
+  box.dataset.carInit = '1';
+
+  const stepPx = () => {
+    const c = box.querySelector('.cat');
+    return Math.max(80, (c ? c.offsetWidth : 150) * 0.92);
+  };
+
+  let sx = 0, sPos = 0, active = false;
+
+  box.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    if (box.classList.contains('flat')) return;
+    active = true; CAR.moved = 0; sx = e.clientX; sPos = CAR.pos;
+    if (CAR.raf){ cancelAnimationFrame(CAR.raf); CAR.raf = 0; }
+    CAR.target = CAR.pos;
+    box.classList.add('drag');
+  }, { passive: true });
+
+  box.addEventListener('pointermove', e => {
+    if (!active) return;
+    const dx = e.clientX - sx;
+    CAR.moved = Math.max(CAR.moved, Math.abs(dx));
+    CAR.pos = sPos - dx / stepPx();
+    carRender();
+  }, { passive: true });
+
+  const stop = () => {
+    if (!active) return;
+    active = false;
+    box.classList.remove('drag');
+    CAR.target = Math.round(CAR.pos);          // доводим до ближайшей позиции
+    if (Math.abs(CAR.target - CAR.pos) < 0.01){ CAR.pos = CAR.target; carRender(); }
+    if (!CAR.raf) CAR.raf = requestAnimationFrame(carTick);
+  };
+  box.addEventListener('pointerup', stop, { passive: true });
+  box.addEventListener('pointercancel', stop, { passive: true });
+  box.addEventListener('pointerleave', stop, { passive: true });
+
+  /* тап по боковой плитке — сначала выводим её вперёд, и только потом открываем */
+  box.addEventListener('click', e => {
+    const el = e.target.closest('.cat');
+    if (!el || box.classList.contains('flat')) return;
+    if (CAR.moved > 8){ e.preventDefault(); e.stopPropagation(); return; }
+    const cards = carCards(), n = cards.length;
+    let d = cards.indexOf(el) - CAR.pos;
+    d = ((d % n) + n) % n; if (d > n / 2) d -= n;
+    if (Math.abs(d) > 0.5){
+      e.preventDefault(); e.stopPropagation();
+      CAR.target = CAR.pos + d;
+      if (!CAR.raf) CAR.raf = requestAnimationFrame(carTick);
+    }
+  }, true);
+
+  window.addEventListener('resize', () => carRender(), { passive: true });
 }
 
 /* тап по категории — открываем список только с этими вещами */
