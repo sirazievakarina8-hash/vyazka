@@ -75,6 +75,8 @@
     color:#fff;font-size:11px;font-weight:700;font-family:inherit;flex:0 0 auto}
   .scanbtn.on{background:#0a7d3f}
   .lblrow{display:flex;gap:6px;margin-top:6px}
+  .lblbtn.ship{background:#0a7d3f;color:#fff;border-color:#0a7d3f}
+  .lblbtn.ship:disabled{background:#8bc9a2;border-color:#8bc9a2}
   .lblbtn{flex:1;height:28px;border-radius:7px;border:1px solid var(--line);background:#fff;
     font-size:10.5px;font-weight:700;font-family:inherit;color:#0f0f0f;padding:0}
   .lblbtn:active{background:#f2f2f7}
@@ -615,12 +617,117 @@ function orderFor(user){
     customer: c,
     method: c.method || '',
     kind: c.kind || '',
-    items: items.map(i => ({ sku:i.sku, title:i.title, size:i.size, price:i.price })),
+    // тип нужен для веса: по нему считается коробка и цена доставки
+    items: items.map(i => {
+      const cat = (ITEMS || []).find(x => (x.sku || '') === (i.sku || ''));
+      return {
+        sku: i.sku, title: i.title, size: i.size, price: i.price,
+        type: i.type || (cat && cat.type) || '',
+        qty: i.qty || 1
+      };
+    }),
     tracking: ''
   };
 }
 
 /* Печать этикетки заказа: service = 'cdek' | 'yandex' */
+/* ═══════════ отправка в СДЭК ═══════════ */
+/* Кладём задание в data/ship_queue.json — GitHub Actions заберёт его,
+   создаст заказ в СДЭК и напишет трек-номер в data/ship_result.json.
+   Ключи СДЭК в браузере не нужны. */
+
+const SHIP_Q = 'data/ship_queue.json';
+const SHIP_R = 'data/ship_result.json';
+
+async function shipToCdek(orderId){
+  const o = ORDERS.find(x => x.id === orderId);
+  if (!o) return;
+
+  const d = orderFor(o);
+  const c = d.customer || {};
+
+  if (c.method && c.method !== 'cdek'){
+    toast('Этот заказ не через СДЭК: ' + (c.kind || c.method), true);
+    return;
+  }
+  if (!c.point){
+    toast('Нет кода пункта выдачи СДЭК', true);
+    return;
+  }
+  if (!c.name || !c.phone){
+    toast('Нет имени или телефона', true);
+    return;
+  }
+
+  const btn = document.querySelector(`[data-ship="${orderId}"]`);
+  if (btn){ btn.disabled = true; btn.textContent = 'Отправляю…'; }
+
+  try{
+    // читаем очередь
+    let queue = { tasks: [] }, sha = null;
+    try{
+      const j = await gh(`contents/${SHIP_Q}?ref=${BRANCH}&t=${Date.now()}`);
+      sha = j.sha;
+      queue = JSON.parse(unb64(j.content));
+    }catch(e){ /* файла ещё нет — создадим */ }
+
+    queue.tasks = (queue.tasks || []).filter(t => (t.no || t.id) !== orderId);
+    queue.tasks.push({
+      no: orderId,
+      at: new Date().toISOString(),
+      delivery: {
+        method: 'cdek',
+        point: c.point,
+        name: c.name,
+        phone: c.phone,
+        shop: c.shop || 'mayak'
+      },
+      items: (o.items || []).map(i => ({
+        sku: i.sku, title: i.title, type: i.type || '', price: i.price, qty: i.qty || 1
+      }))
+    });
+
+    await gh(`contents/${SHIP_Q}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'СДЭК: задание на отправку ' + orderId,
+        content: b64(JSON.stringify(queue, null, 1)),
+        branch: BRANCH,
+        ...(sha ? { sha } : {})
+      })
+    });
+
+    toast('Отправляю в СДЭК… номер появится через минуту');
+    setTimeout(() => checkShipResult(orderId), 25000);
+
+  }catch(e){
+    toast('Не ушло: ' + e.message, true);
+    if (btn){ btn.disabled = false; btn.textContent = '🚚 Отправить в СДЭК'; }
+  }
+}
+
+/* Проверяем, вернулся ли трек-номер */
+async function checkShipResult(orderId){
+  try{
+    const j = await gh(`contents/${SHIP_R}?ref=${BRANCH}&t=${Date.now()}`);
+    const res = JSON.parse(unb64(j.content));
+    const r = (res.done || {})[orderId];
+    if (!r) { setTimeout(() => checkShipResult(orderId), 20000); return; }
+
+    const btn = document.querySelector(`[data-ship="${orderId}"]`);
+    if (r.ok){
+      toast('СДЭК: заказ ' + (r.cdek_number || r.uuid));
+      if (btn){ btn.textContent = '✓ ' + (r.cdek_number || 'отправлен'); btn.disabled = true; }
+      // пишем номер в список заказов — он нужен на этикетке
+      const o = ORDERS.find(x => x.id === orderId);
+      if (o){ o.tracking = r.cdek_number || ''; }
+    }else{
+      toast('СДЭК отказал: ' + (r.error || 'неизвестно').slice(0, 80), true);
+      if (btn){ btn.disabled = false; btn.textContent = '🚚 Отправить в СДЭК'; }
+    }
+  }catch(e){ /* ещё не готово */ }
+}
+
 function printOrderLabel(orderId, service){
   const u = ORDERS.find(x => x.id === orderId);
   if (!u){ toast('Заказ не найден', true); return; }
@@ -901,7 +1008,9 @@ function renderFeed(){
             <button class="lblbtn" onclick="printOrderLabel('${o.id}','cdek')">⌗ СДЭК</button>
           </div>
           <button class="lblbtn" style="width:100%;margin-top:5px"
-            onclick="printOrderLabel('${o.id}','yandex')">⌗ Яндекс ПВЗ</button>` : ''}
+            onclick="printOrderLabel('${o.id}','yandex')">⌗ Яндекс ПВЗ</button>
+          <button class="lblbtn ship" data-ship="${o.id}" style="width:100%;margin-top:5px"
+            onclick="shipToCdek('${o.id}')">🚚 Отправить в СДЭК</button>` : ''}
         </div>
         <button class="ox" onclick="dropOrder('${o.id}')">✕</button>
       </div>`;

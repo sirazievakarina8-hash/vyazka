@@ -165,6 +165,11 @@
   .trow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
   .trow .l{font-size:15px;color:#0f0f0f}
   .trow .v{font-size:19px;font-weight:800}
+  #shipPrice{display:flex;justify-content:space-between;align-items:baseline;
+    padding:12px 14px;background:#f6f6f6;border-radius:12px;margin-bottom:10px}
+  #shipPrice .sl{font-size:12.5px;color:var(--muted);font-weight:600}
+  #shipPrice .sv{font-size:16px;font-weight:800}
+  #shipPrice .sf{font-size:11px;color:var(--muted);margin-top:2px}
   .dmeth{display:flex;gap:7px;margin-bottom:12px}
   .dm{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 4px;
     border:1px solid var(--line);border-radius:12px;background:#fff;font-family:inherit;
@@ -350,6 +355,8 @@
       <div class="hint" id="pvzHint">Выбери пункт выдачи</div>
     </div>
 
+    <div id="shipPrice" style="display:none"></div>
+
     <input class="fld" id="fName"  placeholder="Имя и фамилия" autocomplete="name" oninput="saveShip()">
     <input class="fld" id="fPhone" placeholder="Телефон" type="tel" autocomplete="tel"
       inputmode="tel" oninput="saveShip()">
@@ -378,6 +385,7 @@
 </div>
 
 <div class="total" id="totalBar" style="display:none">
+  <div class="trow" id="shipRow" style="display:none"><span class="l">Доставка</span><span class="v" id="shipSum">0 ₽</span></div>
   <div class="trow"><span class="l">Итого</span><span class="v" id="totalSum">0 ₽</span></div>
   <button class="cta" id="checkout" type="button" onclick="checkout()">Оформить заказ</button>
 </div>
@@ -570,6 +578,8 @@ function paintMethod(){
   } else {
     renderPvz();
   }
+  paintShipCost();
+  paintTotal();
 }
 
 function renderPvz(){
@@ -623,6 +633,101 @@ function renderPvz(){
 
 function pvzFilter(){ renderPvz(); }
 
+/* ── вес посылки: складываем вещи стопкой ── */
+/* Габариты сложенной вещи и вес — реальные, по типам одежды.
+   Нужны, чтобы СДЭК посчитал цену, а не взял наугад. */
+const GARMENT = {
+  'Футболка': {w:200, box:[28,20,3]},  'Лонгслив': {w:250, box:[30,22,4]},
+  'Свитер':   {w:450, box:[32,26,7]},  'Свитшот':  {w:450, box:[32,26,7]},
+  'Худи':     {w:500, box:[32,26,7]},  'Куртка':   {w:900, box:[36,28,10]},
+  'Ветровка': {w:600, box:[34,27,8]},  'Жилет':    {w:400, box:[31,24,6]},
+  'Джинсы':   {w:600, box:[32,22,6]},  'Штаны':    {w:500, box:[32,22,6]},
+  'Шорты':    {w:300, box:[27,20,4]}
+};
+const PACK_GR = 120;         // пакет, бирки
+const VOL_DIV = 5000;        // делитель объёмного веса СДЭК
+
+/* Тарифы: посчитаны через API СДЭК 05.12.2026, СПб → ПВЗ СПб.
+   tariff 136 — сдаёшь в пункт, 138 — курьер забирает из магазина. */
+const RATE = [
+  { max: 2,  box:[30,25,10], pvz:195, courier:445 },
+  { max: 4,  box:[35,30,15], pvz:255, courier:515 },
+  { max: 6,  box:[40,30,20], pvz:315, courier:585 },
+  { max: 8,  box:[40,35,25], pvz:375, courier:655 },
+  { max: 10, box:[45,35,30], pvz:435, courier:725 },
+  { max: 15, box:[50,40,35], pvz:585, courier:900 },
+  { max: 20, box:[55,45,40], pvz:735, courier:1075 }
+];
+const RATE_MAX = 20;
+
+/* Что именно едет: из корзины достаём тип и количество */
+function parcelItems(){
+  return Object.entries(CART).map(([id, qty]) => {
+    const it = ITEMS.find(x => x.id === +id);
+    return it ? { type: it.type || '', qty: qty } : null;
+  }).filter(Boolean);
+}
+
+/* Вес и объём. Вещи лежат стопкой — объём складывается, габариты растут по высоте */
+function parcel(){
+  const list = parcelItems();
+  let grams = PACK_GR, vol = 0, maxL = 0, maxW = 0;
+
+  for (const p of list){
+    const g = GARMENT[p.type] || { w:400, box:[30,24,6] };
+    const q = p.qty || 1;
+    grams += g.w * q;
+    vol   += g.box[0] * g.box[1] * g.box[2] * q;
+    maxL = Math.max(maxL, g.box[0]);
+    maxW = Math.max(maxW, g.box[1]);
+  }
+
+  vol = vol * 1.15;                          // воздух в упаковке
+  const volKg  = vol / VOL_DIV;
+  const realKg = grams / 1000;
+  const billed = Math.max(realKg, volKg);    // СДЭК берёт большее
+  return { grams, billed, realKg, volKg, maxL, maxW };
+}
+
+/* Цена доставки по СДЭК: ступень по объёмному весу */
+function shipCost(method){
+  if (method === 'pickup') return 0;
+  if (method !== 'cdek') return null;        // Яндекс пока без расчёта
+
+  const p = parcel();
+  const band = RATE.find(r => p.billed <= r.max);
+  if (!band) return { over: true, kg: p.billed };
+  return { price: band.pvz, kg: p.billed, days: '1-2' };
+}
+
+/* Показать цену под выбором способа */
+function paintShipCost(){
+  const el = $('#shipPrice');
+  if (!el) return;
+
+  if (SHIP.method === 'pickup'){
+    el.style.display = 'flex';
+    el.innerHTML = '<div><div class="sl">Самовывоз</div>' +
+      '<div class="sf">Маяковского, 22-24 · 12:00-22:00</div></div>' +
+      '<div class="sv" style="color:#0a7d3f">бесплатно</div>';
+    return;
+  }
+
+  const c = shipCost(SHIP.method);
+  if (!c){ el.style.display = 'none'; return; }
+
+  el.style.display = 'flex';
+  if (c.over){
+    el.innerHTML = '<div><div class="sl">Доставка СДЭК</div>' +
+      '<div class="sf">Больше ' + RATE_MAX + ' кг — напиши нам</div></div>' +
+      '<div class="sv" style="color:#c0392b">уточним</div>';
+    return;
+  }
+  el.innerHTML = '<div><div class="sl">Доставка СДЭК · ' + c.days + ' дня</div>' +
+    '<div class="sf">Посылка ' + c.kg.toFixed(1) + ' кг</div></div>' +
+    '<div class="sv">' + c.price + ' ₽</div>';
+}
+
 function shipReady(){
   if (!SHIP.name.trim() || !SHIP.phone.trim()) return false;
   if (SHIP.method === 'pickup') return !!SHOPS[SHIP.shop];
@@ -660,8 +765,18 @@ function shipData(){
     d.point   = p.code || p.id || '';
     d.kind    = SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс';
     d.pvzName = p.name || '';
+
+    const c = shipCost(SHIP.method);
+    if (c && !c.over){ d.price = c.price; d.kg = c.kg; }
+    else if (c && c.over){ d.price = null; d.kg = c.kg; }
   }
   return d;
+}
+
+/* Итог с доставкой — для экрана и продавцу */
+function grandTotal(){
+  const c = shipCost(SHIP.method);
+  return cartSum() + ((c && !c.over) ? c.price : 0);
 }
 
 async function loadCatalog(){
@@ -1059,7 +1174,23 @@ function renderCart(){
       </div>
     </div>`;
   }).join('');
-  $('#totalSum').textContent = money(cartSum());
+  paintTotal();
+}
+
+/* Итог = вещи + доставка. Самовывоз ничего не добавляет */
+function paintTotal(){
+  const sum = cartSum();
+  const c = shipCost(SHIP.method);
+  const add = (c && !c.over) ? c.price : 0;
+
+  $('#totalSum').textContent = money(sum + add);
+
+  const row = $('#shipRow');
+  if (row){
+    const show = add > 0;
+    row.style.display = show ? 'flex' : 'none';
+    if (show) $('#shipSum').textContent = money(add);
+  }
 }
 
 function saveCart(){
@@ -1111,9 +1242,19 @@ async function notifySeller(order){
   } else if (c.city || c.address){
     ship.push('Куда: ' + [c.city, c.address].filter(Boolean).join(', '));
   }
+
+  // вес и цена доставки — продавцу нужно знать, что класть в коробку
+  if (d.method !== 'pickup' && d.kg){
+    ship.push('Посылка: ' + d.kg.toFixed(1) + ' кг' +
+      (d.price != null ? ' · доставка ' + money(d.price) : ''));
+  }
+
+  const sub = order.subtotal != null ? order.subtotal : order.total;
+  const dlv = (order.total || 0) - sub;
   const msg = lines.join('\n')
     + (ship.length ? '\n\n' + ship.join('\n') : '')
-    + '\n\nИтого: ' + money(order.total);
+    + '\n\n' + (dlv > 0 ? 'Вещи: ' + money(sub) + '\nДоставка: ' + money(dlv) + '\n' : '')
+    + 'Итого: ' + money(order.total);
 
   try{
     const r = await fetch(NT.url, {
@@ -1155,7 +1296,7 @@ function checkout(){
 
   const ship = shipData();
   const payload = {
-    action:'order', total: cartSum(), items,
+    action:'order', total: grandTotal(), subtotal: cartSum(), items,
     customer: {
       name: ship.name, phone: ship.phone,
       city: ship.city, address: ship.address

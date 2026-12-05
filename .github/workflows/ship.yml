@@ -1,0 +1,54 @@
+name: Доставка → СДЭК
+
+# Админка кладёт задание в data/ship_queue.json и запускает этот прогон.
+# Скрипт создаёт заказ в СДЭК и пишет трек-номер в data/ship_result.json.
+# Ключи СДЭК лежат в секретах — в коде их нет.
+
+on:
+  push:
+    paths:
+      - 'data/ship_queue.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ship
+  cancel-in-progress: false
+
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Свежие данные
+        run: |
+          git config user.name  "VYAZKA bot"
+          git config user.email "bot@vyazka.ru"
+          git pull --rebase origin main || true
+
+      - name: Создать заказы в СДЭК
+        env:
+          CDEK_CLIENT_ID:     ${{ secrets.CDEK_CLIENT_ID }}
+          CDEK_CLIENT_SECRET: ${{ secrets.CDEK_CLIENT_SECRET }}
+        run: python3 scripts/ship_order.py
+
+      - name: Записать результат
+        run: |
+          if git diff --quiet; then
+            echo "изменений нет"
+            exit 0
+          fi
+          git add data/ship_result.json data/ship_queue.json
+          git commit -m "СДЭК: заказ отправлен, трек-номер получен"
+          for i in 1 2 3; do
+            git pull --rebase origin main || true
+            if git push origin main; then echo "запушено"; exit 0; fi
+            sleep 3
+          done
+          echo "не удалось запушить"; exit 1
