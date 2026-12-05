@@ -629,6 +629,7 @@ function cityBanned(code){
 let CITIES = null;
 let PVZ = { yandex: [], cdek: [] };
 let PVZ_CITY = null;
+let PVZ_Y_INDEX = null;   // коды городов, у которых есть пункты Яндекса
 
 async function getJson(path){
   try{
@@ -712,9 +713,13 @@ async function loadPvzFor(cityCode){
     return;
   }
 
+  // у Яндекса пункты есть не во всех городах — сверяемся с индексом, чтобы не дёргать 404
+  if (!PVZ_Y_INDEX) PVZ_Y_INDEX = (await getJson('data/pvz_y/index.json')) || [];
+  const yaHas = PVZ_Y_INDEX.indexOf(Number(cityCode)) >= 0;
+
   const [cdek, ya] = await Promise.all([
     getJson('data/pvz/' + cityCode + '.json'),
-    getJson('data/pvz_y/' + cityCode + '.json')
+    yaHas ? getJson('data/pvz_y/' + cityCode + '.json') : null
   ]);
 
   PVZ.cdek = (cdek || []).map(p => ({
@@ -852,12 +857,32 @@ function paintMethod(){
     SHIP.method = 'pickup'; SHIP.pvz = null; saveShip();
   }
 
+  // что реально работает в этом городе: тариф или хотя бы пункты выдачи
+  const cdekRow  = (RATES && RATES.data) ? RATES.data[String(SHIP.cityCode)] : null;
+  const cdekRate = !!(cdekRow && ((cdekRow.p && cdekRow.p.some(v => v)) ||
+                                  (cdekRow.c && cdekRow.c.some(v => v))));
+  const yaRate   = !!(SHIP.city && yandexPrice(SHIP.city));
+  const cdekPts  = (PVZ.cdek   || []).length;
+  const yaPts    = (PVZ.yandex || []).length;
+  // пока тарифы не загрузились, ничего не скрываем и не переключаем — иначе слетит черновик
+  const ratesReady = !!RATES && !!YA_RATES;
+  const availCdek = banned ? false : (!ratesReady ? true : (!!SHIP.cityCode && (cdekRate || cdekPts > 0)));
+  const availYa   = banned ? false : (!ratesReady ? true : (yaRate || yaPts > 0));
+
+  // выбранная служба в этом городе недоступна — переключаем на ту, что есть
+  if (!banned && SHIP.method !== 'pickup'){
+    if ((SHIP.method === 'cdek' && !availCdek) || (SHIP.method === 'yandex' && !availYa)){
+      SHIP.method = availCdek ? 'cdek' : (availYa ? 'yandex' : 'pickup');
+      SHIP.pvz = null; saveShip();
+    }
+  }
+
   const pickup = SHIP.method === 'pickup';
 
   // кнопки служб
   const a = $('#dmPickup'), b = $('#dmYa'), c = $('#dmCdek');
-  if (b) b.style.display = banned ? 'none' : '';
-  if (c) c.style.display = banned ? 'none' : '';
+  if (b) b.style.display = (banned || !availYa)   ? 'none' : '';
+  if (c) c.style.display = (banned || !availCdek) ? 'none' : '';
   const row = $('#svcRow'); if (row) row.classList.toggle('solo', banned);
 
   if (a) a.classList.toggle('on', pickup);
@@ -889,9 +914,15 @@ function paintMethod(){
     });
   }else{
     // пункт или курьер
+    // в пункт можно, только если у этой службы в городе есть пункты
+    const pts = (PVZ[SHIP.method] || []).length;
+    const ptsLoaded = PVZ_CITY === SHIP.cityCode;
+    const canPvz = !ptsLoaded || pts > 0;
+    if (!canPvz && SHIP.type === 'pvz'){ SHIP.type = 'door'; SHIP.pvz = null; saveShip(); }
+
     const pvzOn = SHIP.type === 'pvz';
     const t1 = $('#dtPvz'), t2 = $('#dtDoor');
-    if (t1) t1.classList.toggle('on', pvzOn);
+    if (t1){ t1.style.display = canPvz ? '' : 'none'; t1.classList.toggle('on', pvzOn); }
     if (t2) t2.classList.toggle('on', !pvzOn);
     const vb = $('#pvzBox'); if (vb) vb.style.display = pvzOn ? 'block' : 'none';
     const ob = $('#doorBox'); if (ob) ob.style.display = pvzOn ? 'none' : 'block';
@@ -1078,6 +1109,8 @@ async function loadRates(){
   if (!RATES){
     RATES = (await getJson('data/ship-rates.json')) || { data:{} };
     YA_RATES = (await getJson('data/ship-yandex.json')) || {};
+    // тарифы пришли — пересчитываем, какие службы есть в выбранном городе
+    if (typeof paintMethod === 'function' && $('#dmCdek')) paintMethod();
   }
   return RATES;
 }
