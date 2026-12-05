@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
 <title>ВЯЗКА — секонд-хенд с нотами винтажа</title>
 <link rel="icon" href="brand/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="brand/apple-touch.png">
@@ -20,8 +20,18 @@
   html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
     -webkit-font-smoothing:antialiased}
-  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  /* снизу две панели: навигация 66 + итог ~104 = нужно 170 минимум */
+  body{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
   .wrap{padding:0 14px}
+  /* когда открыта корзина — панель итога выше, контент не должен под неё уходить */
+  #cartView{padding-bottom:40px}
+
+  /* клавиатура открыта: панели не должны закрывать поля */
+  body.kb{padding-bottom:24px}
+  /* display панели ставится инлайном при переключении экранов, поэтому !important */
+  body.kb .total{display:none !important}
+  body.kb .nav{display:none !important}
+  body.kb .stp:not(:last-of-type){opacity:.5}
 
   /* ── шапка ── */
   .top{display:flex;align-items:center;gap:10px;padding:14px 0 8px}
@@ -170,6 +180,35 @@
   #shipPrice .sl{font-size:12.5px;color:var(--muted);font-weight:600}
   #shipPrice .sv{font-size:16px;font-weight:800}
   #shipPrice .sf{font-size:11px;color:var(--muted);margin-top:2px}
+  /* ── шаги корзины ── */
+  .stp{display:flex;gap:11px;margin-bottom:20px}
+  .stnum{width:22px;height:22px;border-radius:50%;background:#0f0f0f;color:#fff;
+    font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .stn{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;
+    text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;color:var(--text)}
+  .stp{flex-direction:column;gap:0}
+  .stb{min-width:0}
+
+  /* выбранный пункт выдачи — одной строкой */
+  .pvzchosen{display:flex;align-items:center;gap:10px;padding:12px 14px;
+    border:1.5px solid #0a7d3f;background:#f1faf4;border-radius:12px;
+    cursor:pointer;touch-action:manipulation}
+  .pvc{flex:1;min-width:0}
+  .pvc b{display:block;font-size:13.5px;font-weight:700;line-height:1.25}
+  .pvc span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .pve{font-size:11.5px;font-weight:700;color:#0a7d3f;flex:0 0 auto}
+
+  /* поиск города */
+  .citylist{max-height:210px;overflow-y:auto;border:1px solid var(--line);
+    border-radius:12px;margin-bottom:8px;background:#fff;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .cty{padding:11px 14px;font-size:14px;border-bottom:1px solid #f2f2f2;
+    cursor:pointer;touch-action:manipulation}
+  .cty:last-child{border-bottom:none}
+  .cty:active{background:#f6f6f6}
+  .cty b{font-weight:700}
+  .cty span{font-size:11.5px;color:var(--muted);margin-left:6px}
+
   .dmeth{display:flex;gap:7px;margin-bottom:12px}
   .dm{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 4px;
     border:1px solid var(--line);border-radius:12px;background:#fff;font-family:inherit;
@@ -178,6 +217,12 @@
   .dmi{font-size:17px;line-height:1.2}
   .dmt{font-size:12.5px;font-weight:700;margin-top:2px}
   .dms{font-size:9.5px;opacity:.65;font-weight:600;margin-top:1px}
+  .dmnote{font-size:12px;line-height:1.45;color:var(--muted);margin:-4px 0 10px;
+    display:none;background:#faf7ef;border:1px solid #efe6cf;border-radius:10px;padding:9px 12px}
+  .dmnote.on{display:block}
+  .dmnote b{color:var(--text);font-weight:700}
+  /* по городу доставки нет — способ один, растягиваем его */
+  .dmeth.solo .dm{flex:1}
   .shoph{display:flex;align-items:center;gap:10px;padding:13px 14px;border:1.5px solid var(--line);
     border-radius:12px;margin-bottom:8px;background:#fff;cursor:pointer;touch-action:manipulation}
   .shoph.on{border-color:#0a7d3f;background:#f1faf4}
@@ -320,46 +365,78 @@
   <div id="cartList"></div>
   <div id="cartEmpty" class="empty" style="display:none">Пока пусто.<br>Загляни в каталог</div>
 
-  <!-- данные для отправки: без них не напечатать этикетку СДЭК/Яндекса -->
-  <div id="shipBox" style="display:none;margin-top:22px">
-    <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;
-      color:var(--muted);margin-bottom:10px">Как получить</div>
-    <div class="dmeth">
-      <button class="dm on" id="dmPickup" onclick="pickMethod('pickup')">
-        <span class="dmi">🏬</span><span class="dmt">Самовывоз</span><span class="dms">бесплатно</span>
-      </button>
-      <button class="dm" id="dmYa" onclick="pickMethod('yandex')">
-        <span class="dmi">📦</span><span class="dmt">Яндекс</span><span class="dms">ПВЗ</span>
-      </button>
-      <button class="dm" id="dmCdek" onclick="pickMethod('cdek')">
-        <span class="dmi">🚚</span><span class="dmt">СДЭК</span><span class="dms">ПВЗ</span>
-      </button>
-    </div>
+  <!-- получение: город → способ → пункт, и только потом данные -->
+  <div id="shipBox" style="display:none">
 
-    <div id="pickupBox">
-      <div class="shoph" data-shop="mayak" onclick="pickShop('mayak')">
-        <div class="shc"><b>Маяковского, 22-24</b><span>цокольный этаж · 12:00–22:00</span></div>
-        <div class="shx" id="chkMayak">✓</div>
+    <!-- ШАГ 1: город -->
+    <div class="stp">
+      <div class="stn"><span class="stnum">1</span> Куда доставить</div>
+      <div class="stb">
+        <input class="fld" id="fCity" placeholder="Город" autocomplete="address-level2"
+          oninput="citySearch()" onfocus="citySearch()">
+        <div class="citylist" id="cityList" style="display:none"></div>
+        <div class="hint" id="cityHint">Начни вводить — покажу город</div>
       </div>
-      <div class="shoph" data-shop="apraksin" onclick="pickShop('apraksin')">
-        <div class="shc"><b>Апраксин переулок, 1</b><span>метро Сенная площадь · 12:00–22:00</span></div>
-        <div class="shx" id="chkApraksin">✓</div>
+    </div>
+
+    <!-- ШАГ 2: способ -->
+    <div class="stp" id="stepMethod">
+      <div class="stn"><span class="stnum">2</span> Как получить</div>
+      <div class="stb">
+        <div class="dmeth">
+          <button class="dm on" id="dmPickup" onclick="pickMethod('pickup')">
+            <span class="dmi">🏬</span><span class="dmt">Самовывоз</span><span class="dms">бесплатно</span>
+          </button>
+          <button class="dm" id="dmYa" onclick="pickMethod('yandex')">
+            <span class="dmi">📦</span><span class="dmt">Яндекс</span><span class="dms">ПВЗ</span>
+          </button>
+          <button class="dm" id="dmCdek" onclick="pickMethod('cdek')">
+            <span class="dmi">🚚</span><span class="dmt">СДЭК</span><span class="dms">ПВЗ</span>
+          </button>
+        </div>
+        <div class="dmnote" id="dmNote"></div>
+
+        <div id="pickupBox">
+          <div class="shoph" data-shop="mayak" onclick="pickShop('mayak')">
+            <div class="shc"><b>Маяковского, 22-24</b><span>цокольный этаж · 12:00–22:00</span></div>
+            <div class="shx" id="chkMayak">✓</div>
+          </div>
+          <div class="shoph" data-shop="apraksin" onclick="pickShop('apraksin')">
+            <div class="shc"><b>Апраксин переулок, 1</b><span>метро Сенная площадь · 12:00–22:00</span></div>
+            <div class="shx" id="chkApraksin">✓</div>
+          </div>
+          <div class="hint">Напишем, когда можно забрать — обычно в тот же день.</div>
+        </div>
+
+        <!-- пункт выдачи: сворачивается после выбора -->
+        <div id="pvzBox" style="display:none">
+          <div class="pvzchosen" id="pvzChosen" style="display:none" onclick="openPvz()">
+            <div class="pvc"><b id="pvzChosenAddr">—</b><span id="pvzChosenMeta">—</span></div>
+            <div class="pve">изменить</div>
+          </div>
+          <div id="pvzPick">
+            <input class="fld" id="pvzSearch" placeholder="Улица, метро, район…"
+              autocomplete="off" oninput="pvzFilter()">
+            <div class="pvzlist" id="pvzList"></div>
+            <div class="hint" id="pvzHint">Выбери пункт выдачи</div>
+          </div>
+        </div>
       </div>
-      <div class="hint">Напишем, когда можно забрать — обычно в тот же день.</div>
     </div>
 
-    <div id="pvzBox" style="display:none">
-      <input class="fld" id="pvzSearch" placeholder="Поиск: улица, метро, район…"
-        autocomplete="off" oninput="pvzFilter()">
-      <div class="pvzlist" id="pvzList"></div>
-      <div class="hint" id="pvzHint">Выбери пункт выдачи</div>
+    <!-- ШАГ 3: данные -->
+    <div class="stp">
+      <div class="stn"><span class="stnum">3</span> Кому доставить</div>
+      <div class="stb">
+        <input class="fld" id="fName" placeholder="Имя и фамилия" autocomplete="name"
+          enterkeyhint="next" oninput="saveShip()">
+        <input class="fld" id="fPhone" placeholder="Телефон" type="tel" autocomplete="tel"
+          inputmode="tel" enterkeyhint="done" oninput="saveShip()">
+      </div>
     </div>
 
+    <!-- что едет: вес и цена -->
     <div id="shipPrice" style="display:none"></div>
-
-    <input class="fld" id="fName"  placeholder="Имя и фамилия" autocomplete="name" oninput="saveShip()">
-    <input class="fld" id="fPhone" placeholder="Телефон" type="tel" autocomplete="tel"
-      inputmode="tel" oninput="saveShip()">
   </div>
 </div>
 
@@ -500,25 +577,175 @@ const SHOPS = {
               note:'метро Сенная площадь', hours:'12:00-22:00' }
 };
 
-let SHIP = { method:'pickup', shop:'mayak', pvz:null, name:'', phone:'' };
+let SHIP = { method:'pickup', shop:'mayak', pvz:null, name:'', phone:'',
+             city:null, cityCode:null };
 
+/* Города, куда посылку не отправляем — только самовывоз из магазина.
+   Петербург: курьер и ПВЗ внутри города выходят дороже самой вещи,
+   поэтому везём только по области и в другие регионы. */
+const NO_DELIVERY = ['137'];       // 137 = Санкт-Петербург
+
+function cityBanned(code){
+  return !!code && NO_DELIVERY.indexOf(String(code)) > -1;
+}
+
+/* Пункты грузим по одному городу — так первый экран не тянет 24 МБ.
+   Список городов общий, файл на город отдельный. */
+let CITIES = null;
 let PVZ = { yandex: [], cdek: [] };
-let PVZ_LOADED = false;
+let PVZ_CITY = null;
 
-async function loadPvz(){
-  if (PVZ_LOADED) return;
-  const grab = async f => {
-    try{
-      const r = await fetch('data/' + f);
-      if (!r.ok) return [];
-      return await r.json();
-    }catch(e){ return []; }
+async function getJson(path){
+  try{
+    const r = await fetch(path, {cache:'default'});
+    if (!r.ok) return null;
+    return await r.json();
+  }catch(e){ return null; }
+}
+
+async function loadCities(){
+  if (CITIES) return CITIES;
+  CITIES = (await getJson('data/cities.json')) || [];
+  return CITIES;
+}
+
+/* Ищем город по началу названия. Частые — наверху. */
+async function citySearch(){
+  const inp = $('#fCity'); if (!inp) return;
+  const box = $('#cityList'); if (!box) return;
+  const q = inp.value.trim().toLowerCase();
+  const all = await loadCities();
+
+  const BIG = ['москва','санкт-петербург','новосибирск','екатеринбург','казань',
+               'нижний новгород','челябинск','самара','омск','ростов-на-дону',
+               'уфа','красноярск','воронеж','пермь','волгоград','краснодар'];
+
+  let list;
+  if (!q){
+    // без ввода показываем крупные — чтобы не искать наугад
+    list = BIG.map(n => all.find(c => c.name.toLowerCase() === n)).filter(Boolean);
+  }else{
+    list = all.filter(c => c.name.toLowerCase().startsWith(q)).slice(0, 40);
+    if (!list.length) list = all.filter(c => c.name.toLowerCase().includes(q)).slice(0, 40);
+  }
+
+  if (!list.length){
+    box.style.display = 'block';
+    box.innerHTML = '<div class="cty">Не нашли город. Напиши нам — отправим как-нибудь.</div>';
+    return;
+  }
+
+  box.style.display = 'block';
+  box.innerHTML = list.map(c =>
+    '<div class="cty" onclick="pickCity(' + c.code + ')"><b>' + esc(c.name) + '</b>' +
+    '<span>' + c.n + ' пвз</span></div>').join('');
+
+  const hint = $('#cityHint');
+  if (hint) hint.textContent = q ? 'Нажми на город' : 'Или впиши свой';
+}
+
+async function pickCity(code){
+  const all = await loadCities();
+  const c = all.find(x => x.code === code);
+  if (!c) return;
+
+  SHIP.city = c.name;
+  SHIP.cityCode = c.code;
+  SHIP.pvz = null;
+  // Питер — значит самовывоз, остальное не предлагаем
+  if (cityBanned(c.code)) SHIP.method = 'pickup';
+  const inp = $('#fCity'); if (inp) inp.value = c.name;
+  const box = $('#cityList'); if (box) box.style.display = 'none';
+  const hint = $('#cityHint');
+  if (hint) hint.textContent = '';
+  saveShip();
+
+  // пункты этого города
+  PVZ_CITY = null;
+  await loadPvzFor(code);
+  paintMethod();
+}
+
+/* Пункты одного города. СДЭК — свой файл, Яндекс — общий список. */
+async function loadPvzFor(cityCode){
+  if (PVZ_CITY === cityCode) return;
+  PVZ_CITY = cityCode;
+
+  // по городу доставки нет — даже файл не тянем
+  if (cityBanned(cityCode)){
+    PVZ.cdek = []; PVZ.yandex = [];
+    return;
+  }
+
+  const [cdek, ya] = await Promise.all([
+    getJson('data/pvz/' + cityCode + '.json'),
+    getJson('data/pvz_yandex.json')
+  ]);
+
+  PVZ.cdek = (cdek || []).map(p => ({
+    code: p.c, addr: p.a, metro: p.m, work: p.w, name: p.m && ('м. ' + p.m) || '',
+    type: p.t, reception: p.r === 1
+  }));
+
+  // Яндекс: один общий файл, отбираем точки нужного города
+  const cityName = (SHIP.city || '').toLowerCase().trim();
+  PVZ.yandex = (ya || [])
+    .filter(p => (p.c || '').toLowerCase().trim() === cityName)
+    // внутри города доставки нет — точки не нужны
+    .filter(p => !cityBanned(SHIP.cityCode))
+    .map(p => ({
+      id: p.id, addr: p.addr, name: p.op || 'Пункт выдачи',
+      code: p.id, work: '', metro: ''
+    }));
+}
+
+async function loadPvz(){ await loadPvzFor(SHIP.cityCode); }
+
+/* ── клавиатура на телефоне ── */
+/* Когда человек печатает имя, нижние панели закрывают поля и по ним не попасть.
+   Сжимаем: панель итога и навигацию убираем, поле поднимаем над клавиатурой. */
+let KB_OPEN = false;
+
+function watchKeyboard(){
+  const vv = window.visualViewport;
+  if (!vv) return;
+
+  const apply = () => {
+    // клавиатура открыта, если видимая часть заметно меньше окна
+    const shrunk = vv.height < window.innerHeight - 120;
+    if (shrunk === KB_OPEN) return;
+    KB_OPEN = shrunk;
+    document.body.classList.toggle('kb', shrunk);
+
+    if (shrunk){
+      // прокручиваем так, чтобы поле было над клавиатурой
+      const el = document.activeElement;
+      if (el && el.tagName === 'INPUT'){
+        setTimeout(() => {
+          try{ el.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){}
+        }, 120);
+      }
+    }
   };
-  const y = await grab('pvz_yandex.json');
-  const c = await grab('pvz_cdek.json');
-  PVZ.yandex = y || [];
-  PVZ.cdek   = c || [];
-  PVZ_LOADED = true;
+
+  vv.addEventListener('resize', apply);
+  vv.addEventListener('scroll', apply);
+
+  // на некоторых телефонах visualViewport молчит — ловим фокус
+  document.addEventListener('focusin', e => {
+    if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') return;
+    document.body.classList.add('kb');
+    setTimeout(() => {
+      try{ e.target.scrollIntoView({block:'center', behavior:'smooth'}); }catch(err){}
+    }, 250);
+  });
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      if (!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'')){
+        document.body.classList.remove('kb');
+      }
+    }, 180);
+  });
 }
 
 function loadShip(){
@@ -528,16 +755,21 @@ function loadShip(){
   }catch(e){}
   const set = (id, v) => { const el = $(id); if (el) el.value = v || ''; };
   set('#fName', SHIP.name); set('#fPhone', SHIP.phone);
+  if (SHIP.city){ const c = $('#fCity'); if (c) c.value = SHIP.city; }
+  if (SHIP.cityCode){ PVZ_CITY = null; loadPvzFor(SHIP.cityCode).then(paintMethod); }
   paintMethod();
 }
 
 function saveShip(){
   SHIP.name  = (($('#fName')  || {}).value || '');
   SHIP.phone = (($('#fPhone') || {}).value || '');
+  const ci = $('#fCity'); if (ci && ci.value && !SHIP.city) SHIP.city = ci.value;
   try{ localStorage.setItem(SHIP_KEY, JSON.stringify(SHIP)); }catch(e){}
 }
 
 function pickMethod(m){
+  // попытка включить доставку там, где её нет — молча оставляем самовывоз
+  if (m !== 'pickup' && cityBanned(SHIP.cityCode)) return;
   SHIP.method = m;
   SHIP.pvz = null;
   const s = $('#pvzSearch'); if (s) s.value = '';
@@ -559,14 +791,44 @@ function pickPvz(id){
 }
 
 function paintMethod(){
+  const banned = cityBanned(SHIP.cityCode);
+
+  // по городу доставки нет — принудительно самовывоз
+  if (banned && SHIP.method !== 'pickup'){
+    SHIP.method = 'pickup';
+    SHIP.pvz = null;
+    saveShip();
+  }
+
   const pickup = SHIP.method === 'pickup';
   const a = $('#dmPickup'), b = $('#dmYa'), c = $('#dmCdek');
+
+  // кнопки доставки просто убираем, а не гасим — чтобы не было соблазна нажать
+  if (b) b.style.display = banned ? 'none' : '';
+  if (c) c.style.display = banned ? 'none' : '';
+  const row = document.querySelector('.dmeth');
+  if (row) row.classList.toggle('solo', banned);
+
+  const note = $('#dmNote');
+  if (note){
+    if (banned){
+      note.className = 'dmnote on';
+      note.innerHTML = '<b>По Санкт-Петербургу — только самовывоз.</b><br>' +
+        'Доставку отправляем по Ленинградской области и другим регионам. ' +
+        'Выбери другой город, если вещь едет не по городу.';
+    }else{
+      note.className = 'dmnote';
+      note.innerHTML = '';
+    }
+  }
+
   if (a) a.classList.toggle('on', pickup);
   if (b) b.classList.toggle('on', SHIP.method === 'yandex');
   if (c) c.classList.toggle('on', SHIP.method === 'cdek');
 
   const pb = $('#pickupBox'); if (pb) pb.style.display = pickup ? 'block' : 'none';
   const vb = $('#pvzBox');    if (vb) vb.style.display = pickup ? 'none'  : 'block';
+  paintPvzChosen();
 
   if (pickup){
     document.querySelectorAll('#pickupBox .shoph').forEach(el => {
@@ -582,12 +844,53 @@ function paintMethod(){
   paintTotal();
 }
 
+/* Выбранный пункт показываем строкой, список прячем — экран не завален */
+function paintPvzChosen(){
+  const box  = $('#pvzChosen');
+  const pick = $('#pvzPick');
+  if (!box || !pick) return;
+
+  const p = SHIP.pvz;
+  if (!p){
+    box.style.display = 'none';
+    pick.style.display = 'block';
+    return;
+  }
+  box.style.display = 'flex';
+  pick.style.display = 'none';
+
+  const a = $('#pvzChosenAddr'), m = $('#pvzChosenMeta');
+  if (a) a.textContent = p.addr || p.name || '—';
+  if (m){
+    const parts = [];
+    if (p.metro) parts.push('м. ' + p.metro);
+    if (p.work)  parts.push(p.work);
+    if (!parts.length && p.name) parts.push(p.name);
+    m.textContent = parts.join(' · ') || 'Пункт выдачи';
+  }
+}
+
+/* Вернуться к списку — если хочется другой пункт */
+function openPvz(){
+  const box = $('#pvzChosen');
+  const pick = $('#pvzPick');
+  if (box) box.style.display = 'none';
+  if (pick){ pick.style.display = 'block'; }
+  setTimeout(() => { const s = $('#pvzSearch'); if (s) s.focus(); }, 60);
+}
+
 function renderPvz(){
   const box = $('#pvzList'); if (!box) return;
 
-  if (!PVZ_LOADED){
-    box.innerHTML = '<div class="pvzem">Загружаю пункты выдачи\u2026</div>';
-    loadPvz().then(renderPvz);
+  // город не выбран — пункты показывать не из чего
+  if (!SHIP.cityCode){
+    box.innerHTML = '<div class="pvzem">Сначала выбери город</div>';
+    return;
+  }
+
+  if (PVZ_CITY !== SHIP.cityCode){
+    box.innerHTML = '<div class="pvzem">Загружаю пункты\u2026</div>';
+    loadPvzFor(SHIP.cityCode).then(renderPvz);
     return;
   }
 
@@ -649,16 +952,30 @@ const VOL_DIV = 5000;        // делитель объёмного веса С�
 
 /* Тарифы: посчитаны через API СДЭК 05.12.2026, СПб → ПВЗ СПб.
    tariff 136 — сдаёшь в пункт, 138 — курьер забирает из магазина. */
-const RATE = [
-  { max: 2,  box:[30,25,10], pvz:195, courier:445 },
-  { max: 4,  box:[35,30,15], pvz:255, courier:515 },
-  { max: 6,  box:[40,30,20], pvz:315, courier:585 },
-  { max: 8,  box:[40,35,25], pvz:375, courier:655 },
-  { max: 10, box:[45,35,30], pvz:435, courier:725 },
-  { max: 15, box:[50,40,35], pvz:585, courier:900 },
-  { max: 20, box:[55,45,40], pvz:735, courier:1075 }
-];
+/* Цены СДЭК по городам — файл data/ship-rates.json, посчитан через API.
+   bands — ступени веса в граммах, data[город] = { p:[цены], d:[срок] } */
+const RATE_BANDS = [500,2000,4000,6000,8000,10000,15000,20000];
 const RATE_MAX = 20;
+let RATES = null;
+
+async function loadRates(){
+  if (RATES) return RATES;
+  RATES = (await getJson('data/ship-rates.json')) || { data:{} };
+  return RATES;
+}
+
+/* Цена СДЭК для города и веса. Если города нет в таблице — считаем как по Москве,
+   чтобы покупатель не увидел пустоту; продавец уточнит при подтверждении. */
+function cdekPrice(cityCode, billedKg){
+  if (!RATES || !RATES.data) return null;
+  const row = RATES.data[String(cityCode)];
+  if (!row || !row.p) return null;
+
+  const grams = billedKg * 1000;
+  let i = RATE_BANDS.findIndex(b => grams <= b);
+  if (i < 0) return null;                    // тяжелее 20 кг
+  return { price: row.p[i], days: row.d };
+}
 
 /* Что именно едет: из корзины достаём тип и количество */
 function parcelItems(){
@@ -689,48 +1006,79 @@ function parcel(){
   return { grams, billed, realKg, volKg, maxL, maxW };
 }
 
-/* Цена доставки по СДЭК: ступень по объёмному весу */
+/* Цена доставки по СДЭК: город + объёмный вес */
 function shipCost(method){
   if (method === 'pickup') return 0;
-  if (method !== 'cdek') return null;        // Яндекс пока без расчёта
+  if (!SHIP.cityCode) return null;            // город не выбран — цену не знаем
 
   const p = parcel();
-  const band = RATE.find(r => p.billed <= r.max);
-  if (!band) return { over: true, kg: p.billed };
-  return { price: band.pvz, kg: p.billed, days: '1-2' };
+
+  if (method === 'cdek'){
+    const r = cdekPrice(SHIP.cityCode, p.billed);
+    if (!r) return { over: p.billed > RATE_MAX, kg: p.billed, noCity: p.billed <= RATE_MAX };
+    return { price: r.price, kg: p.billed, days: r.days };
+  }
+
+  // Яндекс: считаем по той же сетке, наценка за их сеть
+  const r = cdekPrice(SHIP.cityCode, p.billed);
+  if (!r) return { over: p.billed > RATE_MAX, kg: p.billed, noCity: p.billed <= RATE_MAX };
+  return { price: Math.round(r.price * 1.15), kg: p.billed, days: r.days };
 }
 
-/* Показать цену под выбором способа */
+/* Показать цену — покупатель должен видеть её сразу, до ввода данных */
 function paintShipCost(){
   const el = $('#shipPrice');
   if (!el) return;
 
   if (SHIP.method === 'pickup'){
     el.style.display = 'flex';
+    const s = SHOPS[SHIP.shop] || SHOPS.mayak;
     el.innerHTML = '<div><div class="sl">Самовывоз</div>' +
-      '<div class="sf">Маяковского, 22-24 · 12:00-22:00</div></div>' +
+      '<div class="sf">' + esc(s.name) + ' · ' + s.hours + '</div></div>' +
       '<div class="sv" style="color:#0a7d3f">бесплатно</div>';
     return;
   }
 
   const c = shipCost(SHIP.method);
-  if (!c){ el.style.display = 'none'; return; }
+  if (!c){
+    // город выбран, но доставки в него нет — говорим прямо
+    if (cityBanned(SHIP.cityCode) && SHIP.method !== 'pickup'){
+      el.style.display = 'flex';
+      el.innerHTML = '<div><div class="sl">Доставка</div>' +
+        '<div class="sf">По городу не отправляем</div></div>' +
+        '<div class="sv" style="color:var(--muted)">только самовывоз</div>';
+    }else{
+      el.style.display = 'none';
+    }
+    return;
+  }
 
   el.style.display = 'flex';
+
   if (c.over){
-    el.innerHTML = '<div><div class="sl">Доставка СДЭК</div>' +
+    el.innerHTML = '<div><div class="sl">Доставка</div>' +
       '<div class="sf">Больше ' + RATE_MAX + ' кг — напиши нам</div></div>' +
       '<div class="sv" style="color:#c0392b">уточним</div>';
     return;
   }
-  el.innerHTML = '<div><div class="sl">Доставка СДЭК · ' + c.days + ' дня</div>' +
-    '<div class="sf">Посылка ' + c.kg.toFixed(1) + ' кг</div></div>' +
-    '<div class="sv">' + c.price + ' ₽</div>';
+  if (c.noCity){
+    // в маленькие и дальние города экономичного тарифа нет — только дорогой экспресс
+    el.innerHTML = '<div><div class="sl">Доставка</div>' +
+      '<div class="sf">Сюда возим по индивидуальному расчёту</div></div>' +
+      '<div class="sv" style="color:var(--muted)">уточним</div>';
+    return;
+  }
+
+  const p = parcel();
+  el.innerHTML = '<div><div class="sl">Доставка · ' + c.days[0] + '–' + c.days[1] + ' дн</div>' +
+    '<div class="sf">' + esc(SHIP.city || '') + ' · посылка ' + p.billed.toFixed(1) + ' кг</div></div>' +
+    '<div class="sv">' + money(c.price) + '</div>';
 }
 
 function shipReady(){
   if (!SHIP.name.trim() || !SHIP.phone.trim()) return false;
   if (SHIP.method === 'pickup') return !!SHOPS[SHIP.shop];
+  if (!SHIP.cityCode || cityBanned(SHIP.cityCode)) return false;
   return !!SHIP.pvz;
 }
 
@@ -740,6 +1088,8 @@ function shipMissing(){
   if (!SHIP.phone.trim()) m.push('телефон');
   if (SHIP.method === 'pickup'){
     if (!SHOPS[SHIP.shop]) m.push('магазин');
+  } else if (!SHIP.cityCode){
+    m.push('город');
   } else if (!SHIP.pvz){
     m.push('пункт выдачи');
   }
@@ -782,6 +1132,9 @@ function grandTotal(){
 async function loadCatalog(){
   loadMine();
   loadShip();
+  watchKeyboard();
+  loadCities();
+  loadRates();
   await loadSold();
   try{
     const d = CATALOG;
