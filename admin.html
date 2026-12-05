@@ -562,7 +562,7 @@ function openPrint(html, title){
    Формат: «Получатель: Имя · +7…» и «Куда: Город, адрес» */
 function parseCustomer(msg){
   const s = String(msg || '');
-  const out = { name:'', phone:'', city:'', cityCode:null, address:'',
+  const out = { name:'', phone:'', city:'', cityCode:null, address:'', paid:null,
                 street:'', house:'', flat:'',
                 method:'', point:'', kind:'' };
 
@@ -609,6 +609,10 @@ function parseCustomer(msg){
 
   const mCityCode = s.match(/^Код города:\s*(\d+)$/m);
   if (mCityCode) out.cityCode = Number(mCityCode[1]);
+
+  // сколько за доставку заплатил покупатель — сверим с тем, что насчитает служба
+  const mPaid = s.match(/^Доставка:\s*([\d\s]+)\s*₽/m);
+  if (mPaid) out.paid = Number(mPaid[1].replace(/\s/g, ''));
 
   const mAddr = s.match(/^Адрес:\s*(.+)$/m);
   if (mAddr) out.address = mAddr[1].trim();
@@ -688,10 +692,14 @@ async function shipToCdek(orderId){
   const d = orderFor(o);
   const c = d.customer || {};
 
-  if (c.method && c.method !== 'cdek'){
-    toast('Этот заказ не через СДЭК: ' + (c.kind || c.method), true);
+  if (c.method === 'pickup' || !c.method){
+    toast('Этот заказ на самовывоз — везти никуда не надо', true);
     return;
   }
+  /* Службу берём из заказа. Раньше здесь стоял жёсткий 'cdek', и заказы
+     Яндекса не отправлялись вообще. */
+  const service = c.method === 'yandex' ? 'yandex' : 'cdek';
+  const svcName = service === 'yandex' ? 'Яндекс' : 'СДЭК';
   if (!c.name || !c.phone){
     toast('Нет имени или телефона', true);
     return;
@@ -699,7 +707,7 @@ async function shipToCdek(orderId){
 
   /* точка доставки: для ПВЗ — код пункта, для курьера — адрес.
      Тарифы разные (136 и 137), поля в запросе взаимоисключающие. */
-  const delivery = { method:'cdek', name:c.name, phone:c.phone, shop:c.shop || 'mayak' };
+  const delivery = { method:service, name:c.name, phone:c.phone, shop:c.shop || 'mayak' };
 
   if (c.courier){
     const parts = addressParts(c.address);
@@ -710,7 +718,7 @@ async function shipToCdek(orderId){
       return;
     }
     if (!/\d/.test(parts.house)){
-      toast('В номере дома нет цифры — СДЭК такой адрес не примет', true);
+      toast('В номере дома нет цифры — ' + svcName + ' такой адрес не примет', true);
       return;
     }
 
@@ -725,7 +733,7 @@ async function shipToCdek(orderId){
     });
   } else {
     if (!c.point){
-      toast('Нет кода пункта выдачи СДЭК', true);
+      toast('Нет кода пункта выдачи — ' + svcName, true);
       return;
     }
     delivery.point = c.point;
@@ -782,13 +790,27 @@ async function checkShipResult(orderId){
 
     const btn = document.querySelector(`[data-ship="${orderId}"]`);
     if (r.ok){
-      toast('СДЭК: заказ ' + (r.cdek_number || r.uuid));
-      if (btn){ btn.textContent = '✓ ' + (r.cdek_number || 'отправлен'); btn.disabled = true; }
+      // у СДЭК номер накладной, у Яндекса — request_id
+      const num = r.tracking || r.cdek_number || r.request_id || r.uuid || '';
+      const who = r.service === 'yandex' ? 'Яндекс' : 'СДЭК';
+      toast(who + ': заказ ' + num + (r.price ? ' · ' + r.price + ' ₽' : ''));
+      if (btn){ btn.textContent = '✓ ' + (num || 'отправлен'); btn.disabled = true; }
       // пишем номер в список заказов — он нужен на этикетке
       const o = ORDERS.find(x => x.id === orderId);
-      if (o){ o.tracking = r.cdek_number || ''; }
+      if (o){ o.tracking = num; }
+
+      /* Сайт считает цену по своему тарифу, служба — по своему.
+         Если разошлось, говорим сразу: иначе разницу заметим только в акте. */
+      const paid = o ? (orderFor(o).customer || {}).paid : null;
+      if (r.price != null && paid != null && Math.abs(r.price - paid) >= 50){
+        const diff = r.price - paid;
+        setTimeout(() => toast(
+          'Доставка: покупатель заплатил ' + paid + ' ₽, служба насчитала ' + r.price + ' ₽ — ' +
+          (diff > 0 ? 'доплатить ' : 'вернуть ') + Math.abs(diff) + ' ₽', true), 2200);
+      }
     }else{
-      toast('СДЭК отказал: ' + (r.error || 'неизвестно').slice(0, 80), true);
+      const who = r.service === 'yandex' ? 'Яндекс' : 'СДЭК';
+      toast(who + ' отказал: ' + (r.error || 'неизвестно').slice(0, 80), true);
       if (btn){ btn.disabled = false; btn.textContent = '🚚 Отправить в СДЭК'; }
     }
   }catch(e){ /* ещё не готово */ }
@@ -1055,6 +1077,10 @@ function renderFeed(){
           d.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
       const done = !!DONE[o.id];
       const cnt  = orderItems(o).length;
+      // служба и способ — из текста заказа: в самом объекте их нет
+      const cm   = parseCustomer(o.message);
+      const isYd = cm.method === 'yandex';
+      const canShip = cm.method === 'cdek' || cm.method === 'yandex';
       const stat = done
         ? `<div class="ow" style="color:#0a7d3f;font-weight:600">✓ в архиве · ${cnt} поз.</div>`
         : (cnt
@@ -1075,8 +1101,8 @@ function renderFeed(){
           </div>
           <button class="lblbtn" style="width:100%;margin-top:5px"
             onclick="printOrderLabel('${o.id}','yandex')">⌗ Яндекс ПВЗ</button>
-          <button class="lblbtn ship" data-ship="${o.id}" style="width:100%;margin-top:5px"
-            onclick="shipToCdek('${o.id}')">🚚 Отправить в СДЭК</button>` : ''}
+          ${canShip ? `<button class="lblbtn ship" data-ship="${o.id}" style="width:100%;margin-top:5px"
+            onclick="shipToCdek('${o.id}')">🚚 Отправить в ${isYd ? 'Яндекс' : 'СДЭК'}</button>` : ''}` : ''}
         </div>
         <button class="ox" onclick="dropOrder('${o.id}')">✕</button>
       </div>`;

@@ -1849,7 +1849,8 @@ async function notifySeller(order){
     ship.push(d.kind);
     if (d.point) ship.push('Код ПВЗ: ' + d.point);
     if (d.city)  ship.push('Город: ' + d.city);
-    if (d.courier && d.cityCode) ship.push('Код города: ' + d.cityCode);
+    // код города — это код СДЭК; Яндексу он не нужен, он ищет по адресу
+    if (d.courier && d.method === 'cdek' && d.cityCode) ship.push('Код города: ' + d.cityCode);
     ship.push('Адрес: ' + (d.address || '—'));
   } else if (c.city || c.address){
     ship.push('Куда: ' + [c.city, c.address].filter(Boolean).join(', '));

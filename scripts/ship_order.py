@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-Создаёт заказ на доставку в СДЭК и возвращает трек-номер.
+Создаёт заказ на доставку в СДЭК или Яндекс Доставку и возвращает трек-номер.
+
+Службу выбираем по delivery.method: cdek → тариф 136/137, yandex → NDD API (см. yandex_api.py).
 
 Запускается из админки кнопкой «Отправить в СДЭК» — админка кладёт файл
 data/ship_queue.json с заданием, GitHub Actions его забирает, создаёт заказ
@@ -27,6 +29,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 QUEUE_PATH  = "data/ship_queue.json"
 RESULT_PATH = "data/ship_result.json"
@@ -302,41 +306,68 @@ def main():
         print("очередь пуста")
         return 0
 
-    token = get_token()
     results = load(RESULT_PATH, {"done": {}})
     results.setdefault("done", {})
 
+    # токены берём лениво: если у магазина подключён только один сервис,
+    # отсутствие ключей второго не должно ронять весь прогон
+    cdek_token = None
     left = []
+    done_cnt = 0
+
     for task in tasks:
         no = task.get("no") or task.get("id") or "?"
+        method = (task.get("delivery") or {}).get("method")
 
-        # Яндекс — только расчёт и ПВЗ, заказы через СДЭК
-        if (task.get("delivery") or {}).get("method") != "cdek":
-            print(f"[{no}] пропуск: способ {(task.get('delivery') or {}).get('method')}")
+        if method not in ("cdek", "yandex"):
+            print(f"[{no}] пропуск: способ {method}")
             continue
+        done_cnt += 1
 
         try:
-            body = build_order(task, token)
-            r = create_order(body, token)
-            results["done"][no] = {
-                "ok": True,
-                "uuid": r["uuid"],
-                "cdek_number": r["cdek_number"],
-                "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-            }
-            print(f"[{no}] СДЭК создан: {r['cdek_number'] or r['uuid']}")
+            if method == "cdek":
+                if cdek_token is None:
+                    cdek_token = get_token()
+                body = build_order(task, cdek_token)
+                r = create_order(body, cdek_token)
+                results["done"][no] = {
+                    "ok": True,
+                    "service": "cdek",
+                    "uuid": r["uuid"],
+                    "cdek_number": r["cdek_number"],
+                    "tracking": r["cdek_number"],
+                    "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                }
+                print(f"[{no}] СДЭК создан: {r['cdek_number'] or r['uuid']}")
+
+            else:
+                import yandex_api
+                pkg = parcel(task.get("items") or [])
+                r = yandex_api.create_order(task, pkg)
+                results["done"][no] = {
+                    "ok": True,
+                    "service": "yandex",
+                    "request_id": r["request_id"],
+                    "tracking": r["request_id"],
+                    "price": r["price"],
+                    "days": r["days"],
+                    "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                }
+                print(f"[{no}] Яндекс создан: {r['request_id']}"
+                      + (f" · {r['price']} ₽" if r["price"] else ""))
 
         except Exception as e:
             results["done"][no] = {
                 "ok": False,
+                "service": method,
                 "error": str(e)[:400],
                 "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             }
-            print(f"[{no}] ОШИБКА: {e}")
+            print(f"[{no}] ОШИБКА ({method}): {e}")
 
     save(RESULT_PATH, results)
     save(QUEUE_PATH, {"tasks": left})
-    print(f"обработано: {len(tasks) - len(left)}")
+    print(f"в очереди было {len(tasks)}, отправлено {done_cnt}")
     return 0
 
 
