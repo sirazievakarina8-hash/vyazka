@@ -126,6 +126,9 @@
     .stile{height:210px;border-radius:16px}
     .stile .nm{font-size:16px;left:12px;bottom:28px}
     .stile .ct{font-size:12px;left:12px;bottom:11px}
+    .garr{width:46px;height:46px}
+    .garr.prev{left:16px}
+    .garr.next{right:16px}
   }
 
   /* ── фильтры ── */
@@ -361,7 +364,24 @@
     scrollbar-width:none;position:relative;z-index:1}
   .gal::-webkit-scrollbar{display:none}
   .gal .sl{flex:0 0 100%;height:100%;scroll-snap-align:start;position:relative}
-  .gal .sl img{width:100%;height:100%;object-fit:contain;display:block}
+  .gal .sl img{width:100%;height:100%;object-fit:contain;display:block;
+    -webkit-user-drag:none;user-select:none}
+  /* стрелки листания: полупрозрачные, видны только если фото больше одного */
+  .garr{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;
+    border:none;border-radius:50%;padding:0;z-index:3;color:#0f0f0f;
+    background:rgba(255,255,255,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+    box-shadow:0 2px 12px rgba(0,0,0,.14);transition:background .15s,opacity .18s}
+  .garr svg{display:block;pointer-events:none}
+  .garr:hover{background:rgba(255,255,255,.85)}
+  .garr:active{transform:translateY(-50%) scale(.94)}
+  .garr.prev{left:10px}
+  .garr.next{right:10px}
+  /* на краю галереи стрелка исчезает, но не ломает раскладку */
+  .garr.off{opacity:0;pointer-events:none}
+  .gal.grabbing{cursor:grabbing;scroll-snap-type:none}
+  .gal{cursor:grab;scroll-behavior:auto}
+
   .dots{position:absolute;bottom:12px;left:0;right:0;display:flex;gap:7px;
     justify-content:center;z-index:2;pointer-events:none}
   .dots i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.18);
@@ -2422,6 +2442,77 @@ function render(){
 
 function esc(s){ return String(s||'').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
 
+/* ── галерея карточки ──
+   Телефон листает нативным свайпом, ничего не перехватываем.
+   ПК раньше не мог листать вообще: горизонтального скролла мышью нет.
+   Теперь стрелки, перетаскивание и клавиши ← →. */
+let GAL_KEY = null;
+
+function wireGallery(n){
+  const g  = $('#sGal'), dn = $('#sDots'), cn = $('#sCnt');
+  const pv = $('#sPrev'), nx = $('#sNext');
+  if (!g || !pv || !nx) return;
+
+  let idx = 0, down = false, moved = false, x0 = 0, sl0 = 0;
+
+  const paint = k => {
+    idx = k;
+    [...dn.children].forEach((d, j) => d.classList.toggle('on', j === k));
+    cn.textContent = (k + 1) + '/' + n;
+    pv.classList.toggle('off', k === 0);
+    nx.classList.toggle('off', k === n - 1);
+  };
+
+  const goTo = (k, smooth = true) => {
+    k = Math.max(0, Math.min(n - 1, k));
+    g.scrollTo({ left: k * g.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+    paint(k);
+  };
+
+  pv.onclick = e => { e.stopPropagation(); goTo(idx - 1); };
+  nx.onclick = e => { e.stopPropagation(); goTo(idx + 1); };
+
+  // свайп и горизонтальное колесо двигают scrollLeft — держим индикатор в синхроне
+  g.addEventListener('scroll', () => {
+    if (down) return;
+    const k = Math.round(g.scrollLeft / g.clientWidth);
+    if (k !== idx && k >= 0 && k < n) paint(k);
+  }, {passive:true});
+
+  // ПК: тянем мышью. На тач не вмешиваемся — там свой свайп.
+  g.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
+    down = true; moved = false; x0 = e.clientX; sl0 = g.scrollLeft;
+    g.classList.add('grabbing');
+    try { g.setPointerCapture(e.pointerId); } catch(_) {}
+  });
+  g.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - x0;
+    if (Math.abs(dx) > 4) moved = true;
+    g.scrollLeft = sl0 - dx;
+  });
+  const release = () => {
+    if (!down) return;
+    down = false;
+    g.classList.remove('grabbing');
+    goTo(moved ? Math.round(g.scrollLeft / g.clientWidth) : idx);
+  };
+  g.addEventListener('pointerup', release);
+  g.addEventListener('pointercancel', release);
+  g.addEventListener('pointerleave', release);
+  g.addEventListener('dragstart', e => e.preventDefault());
+
+  // клавиши, пока карточка открыта
+  GAL_KEY = e => {
+    const sh = $('#sheet');
+    if (!sh || !sh.classList.contains('open')) return;
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); goTo(idx - 1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); goTo(idx + 1); }
+  };
+  document.addEventListener('keydown', GAL_KEY);
+}
+
 /* ── карточка товара ── */
 function openSheet(id){
   const i = ITEMS.find(x => x.id === id); if (!i) return;
@@ -2429,22 +2520,22 @@ function openSheet(id){
   const ph = (i.photos && i.photos.length) ? i.photos : (i.photo ? [i.photo] : []);
   const dim = isSold(i) ? ' style="opacity:.55"' : '';
   if (ph.length){
+    const many = ph.length > 1;
+    const chev = d => `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${d === 'l' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
+
     $('#sImg').innerHTML =
       '<div class="gal" id="sGal">' +
-      ph.map(p => `<div class="sl"><img src="${p}" alt=""${dim} onerror="this.closest('.sl').remove()"></div>`).join('') +
+      ph.map(p => `<div class="sl"><img src="${p}" alt=""${dim} onerror="this.style.opacity=0"></div>`).join('') +
       '</div>' +
-      (ph.length > 1
-        ? `<div class="dots" id="sDots">${ph.map((_,k)=>`<i class="${k?'':'on'}"></i>`).join('')}</div>
+      (many
+        ? `<button class="garr prev off" id="sPrev" aria-label="Предыдущее фото">${chev('l')}</button>
+           <button class="garr next" id="sNext" aria-label="Следующее фото">${chev('r')}</button>
+           <div class="dots" id="sDots">${ph.map((_,k)=>`<i class="${k?'':'on'}"></i>`).join('')}</div>
            <div class="cnt" id="sCnt">1/${ph.length}</div>`
         : '');
-    if (ph.length > 1){
-      const g = $('#sGal'), dn = $('#sDots'), cn = $('#sCnt');
-      g.addEventListener('scroll', () => {
-        const k = Math.round(g.scrollLeft / g.clientWidth);
-        [...dn.children].forEach((d,j) => d.classList.toggle('on', j === k));
-        cn.textContent = (k+1) + '/' + ph.length;
-      }, {passive:true});
-    }
+    if (many) wireGallery(ph.length);
   } else {
     $('#sImg').innerHTML = `<div class="ph mono" style="font-size:54px">${(i.brand||i.title||'?').slice(0,2).toUpperCase()}</div>`;
   }
@@ -2488,6 +2579,7 @@ function openSheet(id){
 function closeSheet(){
   $('#sheet').classList.remove('open');
   $('#sImg').innerHTML = '';
+  if (GAL_KEY){ document.removeEventListener('keydown', GAL_KEY); GAL_KEY = null; }
   OPEN_ID = null;
   if (tg) tg.BackButton.hide();
 }
