@@ -1514,13 +1514,15 @@ function shipReady(){
   return !!SHIP.pvz;
 }
 
+/* Порядок как на экране сверху вниз: так и подсказка, и фокус
+   указывают на одно и то же поле. */
 function shipMissing(){
   const m = [];
-  if (!SHIP.name.trim())  m.push('имя');
-  if (!SHIP.phone.trim()) m.push('телефон');
 
   if (SHIP.method === 'pickup'){
     if (!SHOPS[SHIP.shop]) m.push('магазин');
+    if (!SHIP.name.trim())  m.push('имя');
+    if (!SHIP.phone.trim()) m.push('телефон');
     return m;
   }
 
@@ -1533,6 +1535,9 @@ function shipMissing(){
   } else if (!SHIP.pvz){
     m.push('пункт выдачи');
   }
+
+  if (!SHIP.name.trim())  m.push('имя');
+  if (!SHIP.phone.trim()) m.push('телефон');
   return m;
 }
 
@@ -2229,11 +2234,12 @@ function checkout(){
     alert('Уточни, пожалуйста: ' + miss.join(', ') + '.\n\nБез этого не получится передать заказ продавцу.');
     /* ведём к тому полю, которого не хватает — не просто ругаемся */
     let first = null;
-    if      (!(SHIP.cityCode))                              first = $('#fCity');
-    else if (SHIP.method !== 'pickup' && SHIP.type === 'pvz' && !SHIP.pvz) first = $('#pvzPick');
-    else if (SHIP.method !== 'pickup' && SHIP.type === 'door' &&
+    const deliv = SHIP.method !== 'pickup';   /* при самовывозе город и адрес не нужны */
+    if      (deliv && !SHIP.cityCode)                       first = $('#fCity');
+    else if (deliv && SHIP.type === 'pvz' && !SHIP.pvz)     first = $('#pvzPick');
+    else if (deliv && SHIP.type === 'door' &&
              normStreet(SHIP.street).length <= 4)           first = $('#fStreet');
-    else if (SHIP.method !== 'pickup' && SHIP.type === 'door' &&
+    else if (deliv && SHIP.type === 'door' &&
              !/\d/.test(SHIP.house || ''))                   first = $('#fHouse');
     else if (!SHIP.name.trim())                             first = $('#fName');
     else if (!SHIP.phone.trim())                            first = $('#fPhone');
