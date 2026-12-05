@@ -29,7 +29,9 @@
   /* клавиатура открыта: панели не должны закрывать поля */
   body.kb{padding-bottom:24px}
   /* display панели ставится инлайном при переключении экранов, поэтому !important */
-  body.kb .total{display:none !important}
+  /* кнопку не убираем: раньше она пряталась на фокус и не возвращалась.
+     теперь панель просто поднимается над клавиатурой */
+  body.kb .total{bottom:calc(10px + env(safe-area-inset-bottom) + var(--kb,0px))}
   body.kb .nav{display:none !important}
   body.kb .stp:not(:last-of-type){opacity:.5}
 
@@ -169,7 +171,7 @@
   .qty span{font-size:14px;min-width:14px;text-align:center}
   .rm{background:none;border:none;color:var(--muted);font-size:18px;padding:0 4px;align-self:flex-start}
 
-  .total{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));
+  .total{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom) + var(--kb,0px));
     background:#fff;border-top:1px solid var(--line);
     padding:12px 14px 14px;z-index:41}
   .trow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
@@ -302,6 +304,16 @@
   .ddescr{font-size:14px;line-height:1.5;margin-top:14px;color:#333;white-space:pre-wrap}
   .buybar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px;background:#fff;
     border-top:1px solid var(--line)}
+  /* ── подсказки адреса ── */
+  #acList{position:fixed;z-index:70;display:none;background:#fff;border:1px solid var(--line);
+    border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.16);overflow-y:auto;
+    -webkit-overflow-scrolling:touch}
+  #acList .aci{padding:11px 14px;font-size:14px;line-height:1.3;cursor:pointer;
+    border-bottom:1px solid #f1f1f1}
+  #acList .aci:last-child{border-bottom:none}
+  #acList .aci:active{background:#f4f4f4}
+  #acList .aci b{font-weight:600;display:block}
+  #acList .aci span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 </style>
 </head>
 <body>
@@ -452,17 +464,17 @@
 
           <!-- курьером -->
           <div id="doorBox" style="display:none">
-            <input class="fld" id="fStreet" placeholder="Улица" autocomplete="address-line1"
-              enterkeyhint="next" oninput="saveShip()">
+            <input class="fld" id="fStreet" placeholder="Улица" autocomplete="off"
+              enterkeyhint="next" oninput="addrInput('street')" onfocus="addrFocus('street')">
             <div class="fldrow">
               <input class="fld" id="fHouse" placeholder="Дом" autocomplete="off"
-                enterkeyhint="next" oninput="saveShip()">
+                enterkeyhint="next" oninput="addrInput('house')" onfocus="addrFocus('house')">
               <input class="fld" id="fFlat" placeholder="Кв. или офис" autocomplete="address-line2"
                 enterkeyhint="done" oninput="saveShip()">
             </div>
             <!-- итоговый адрес одной строкой: покупатель видит ровно то, что уйдёт продавцу -->
             <div class="pvzchosen" id="doorPreview" style="display:none"></div>
-            <div class="hint" id="doorHint">Курьер позвонит за час до приезда.</div>
+            <div class="hint" id="doorHint">Адрес выбирайте из подсказок — курьер должен найти дом.</div>
           </div>
         </div>
       </div>
@@ -509,6 +521,8 @@
   <div class="trow"><span class="l">Итого</span><span class="v" id="totalSum">0 ₽</span></div>
   <button class="cta" id="checkout" type="button" onclick="checkout()">Оформить заказ</button>
 </div>
+
+<div id="acList"></div>
 
 <nav class="nav">
   <button class="on" data-v="catalog" onclick="go('catalog')">
@@ -624,7 +638,7 @@ const SHOPS = {
    type   — для доставки: pvz (в пункт) | door (курьером до адреса) */
 let SHIP = { method:'pickup', type:'pvz', shop:'mayak', pvz:null,
              name:'', phone:'', street:'', house:'', flat:'',
-             city:null, cityCode:null };
+             city:null, cityCode:null, addrOk:false };
 
 /* Города, куда посылку не отправляем — только самовывоз из магазина.
    Петербург: курьер и ПВЗ внутри города выходят дороже самой вещи,
@@ -696,6 +710,10 @@ async function pickCity(code){
   const c = all.find(x => x.code === code);
   if (!c) return;
 
+  // адрес проверялся для прошлого города — сбрасываем
+  if (SHIP.city && SHIP.city !== c.name) SHIP.addrOk = false;
+  if (typeof acHide === 'function') acHide();
+
   SHIP.city = c.name;
   SHIP.cityCode = c.code;
   SHIP.pvz = null;
@@ -754,47 +772,294 @@ async function loadPvz(){ await loadPvzFor(SHIP.cityCode); }
    Сжимаем: панель итога и навигацию убираем, поле поднимаем над клавиатурой. */
 let KB_OPEN = false;
 
+/* Насколько клавиатура перекрывает окно.
+   Считаем как разницу между окном и видимой частью: если браузер уже
+   сжал окно (Android), разница выйдет 0 и панель поднимется сама.
+
+   Раньше класс kb вешался на любой фокус, без проверки, открылась ли
+   клавиатура. А обработчик visualViewport выходил по раннему return
+   (shrunk === KB_OPEN), потому что флаг оставался false. В итоге
+   body.kb висел вечно, а правило body.kb .total{display:none} держало
+   кнопку «Оформить заказ» скрытой до перезагрузки страницы. */
+function kbShift(){
+  const vv = window.visualViewport;
+  if (!vv) return 0;
+  return Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+}
+
+function syncKeyboard(){
+  const shift = kbShift();
+  const open  = shift > 120;
+
+  document.documentElement.style.setProperty('--kb', shift + 'px');
+
+  if (open === KB_OPEN) return;
+  KB_OPEN = open;
+  document.body.classList.toggle('kb', open);
+
+  if (open){
+    const el = document.activeElement;
+    if (el && el.tagName === 'INPUT'){
+      setTimeout(() => {
+        try{ el.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){}
+      }, 120);
+    }
+  }
+}
+
 function watchKeyboard(){
   const vv = window.visualViewport;
-  if (!vv) return;
+  if (vv){
+    vv.addEventListener('resize', syncKeyboard);
+    vv.addEventListener('scroll', syncKeyboard);
+  }
+  window.addEventListener('resize', syncKeyboard);
 
-  const apply = () => {
-    // клавиатура открыта, если видимая часть заметно меньше окна
-    const shrunk = vv.height < window.innerHeight - 120;
-    if (shrunk === KB_OPEN) return;
-    KB_OPEN = shrunk;
-    document.body.classList.toggle('kb', shrunk);
+  // на части телефонов visualViewport молчит — пересчитываем ещё и по фокусу.
+  // на компьютере клавиатуры нет, сдвиг нулевой и кнопка остаётся на месте
+  document.addEventListener('focusin',  () => setTimeout(syncKeyboard, 60));
+  document.addEventListener('focusout', () => setTimeout(syncKeyboard, 250));
+  document.addEventListener('pointerup', () => setTimeout(syncKeyboard, 120));
 
-    if (shrunk){
-      // прокручиваем так, чтобы поле было над клавиатурой
-      const el = document.activeElement;
-      if (el && el.tagName === 'INPUT'){
-        setTimeout(() => {
-          try{ el.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){}
-        }, 120);
-      }
-    }
-  };
-
-  vv.addEventListener('resize', apply);
-  vv.addEventListener('scroll', apply);
-
-  // на некоторых телефонах visualViewport молчит — ловим фокус
-  document.addEventListener('focusin', e => {
-    if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') return;
-    document.body.classList.add('kb');
-    setTimeout(() => {
-      try{ e.target.scrollIntoView({block:'center', behavior:'smooth'}); }catch(err){}
-    }, 250);
-  });
-  document.addEventListener('focusout', () => {
-    setTimeout(() => {
-      if (!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'')){
-        document.body.classList.remove('kb');
-      }
-    }, 180);
-  });
+  syncKeyboard();
 }
+
+/* ═══ подсказки адреса (Яндекс Suggest) ═══
+   Курьеру нужен существующий адрес: «Декабристов» и «Декабристого» —
+   разные места, и посылка уедет не туда. Список улиц и домов берём
+   у Яндекса по JSONP: обычный fetch из мини-приложения режет CORS,
+   а script-тег проходит. */
+const AC = { items: [], kind: 'street', seq: 0, timer: null, down: false, opened: false, ctl: null };
+
+function acHide(){
+  const b = $('#acList');
+  if (b){ b.style.display = 'none'; b.innerHTML = ''; }
+  AC.opened = false;
+}
+
+function acQuery(kind){
+  const city   = (SHIP.city   || '').trim();
+  const street = (SHIP.street || '').trim();
+  const house  = (SHIP.house  || '').trim();
+  const parts  = kind === 'house' ? [city, street, house] : [city, street];
+  return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ');
+}
+
+/* фокус — просто показываем варианты, выбор не отменяет */
+function addrFocus(kind){
+  clearTimeout(AC.timer);
+  AC.timer = setTimeout(() => acFetch(kind), 250);
+}
+
+function addrInput(kind){
+  saveShip();
+
+  // человек правит адрес руками — прежний выбор из списка больше не действует
+  if (SHIP.addrOk) SHIP.addrOk = false;
+
+  clearTimeout(AC.timer);
+  AC.timer = setTimeout(() => acFetch(kind), 250);
+}
+
+function acFetch(kind){
+  const part = acQuery(kind);
+  const need = kind === 'house' ? (SHIP.street || '').trim().length : part.length;
+  if (need < 3){ acHide(); return; }
+
+  const seq = ++AC.seq;
+  const url = 'https://suggest-maps.yandex.ru/suggest-geo?part=' +
+              encodeURIComponent(part) + '&lang=ru_RU&results=9&v=9&callback=cb';
+
+  if (AC.ctl) { try{ AC.ctl.abort(); }catch(e){} }
+  AC.ctl = (typeof AbortController === 'function') ? new AbortController() : null;
+
+  fetch(url, { signal: AC.ctl ? AC.ctl.signal : undefined })
+    .then(r => r.text())
+    .then(txt => {
+      if (seq !== AC.seq) return;
+
+      /* ответ приходит обёрнутым в вызов функции: cb({...}); — снимаем обёртку */
+      const m = txt.match(/^[^(]*\(([\s\S]*)\)\s*;?\s*$/);
+      const body = m ? m[1] : txt;
+      let d;
+      try{ d = JSON.parse(body); }
+      catch(e){ AC.down = true; acHide(); return; }
+
+      AC.down = false;
+      acShow(kind, (d && d.results) || []);
+    })
+    .catch(e => {
+      if (seq !== AC.seq) return;
+      if (e && e.name === 'AbortError') return;   // отменили сами — не ошибка
+      AC.down = true;
+      acHide();
+    });
+}
+
+/* «улица Декабристов, 4к2» → улица и дом отдельно */
+function acSplit(title){
+  const t = String(title || '').trim();
+  const i = t.lastIndexOf(',');
+  if (i > 0){
+    const street = t.slice(0, i).trim();
+    const house  = t.slice(i + 1).trim();
+    if (/^\d/.test(house)) return { street: street, house: house };
+  }
+  return { street: t, house: '' };
+}
+
+function acShow(kind, results){
+  const cityWord = (SHIP.city || '').split(/[\s,]/)[0].toLowerCase();
+  const items = [], seen = Object.create(null);
+
+  for (const r of results){
+    if (!r || r.type !== 'toponym') continue;
+
+    const title = (r.title && r.title.text) || '';
+    if (!title) continue;
+
+    // чужие города не предлагаем, иначе выберется улица в другом регионе
+    const sub = (r.subtitle && r.subtitle.text) || '';
+    if (cityWord && sub && sub.toLowerCase().indexOf(cityWord) < 0) continue;
+
+    const p = acSplit(title);
+    if (!p.street) continue;
+
+    if (kind === 'street'){
+      const k = 's:' + p.street.toLowerCase();
+      if (seen[k]) continue;                       // улицы без повторов
+      seen[k] = 1;
+      items.push({ street: p.street, house: p.house, label: p.street, sub: sub });
+    } else {
+      if (!p.house) continue;                      // в поле «Дом» нужен только дом
+      const k = 'h:' + p.street.toLowerCase() + '|' + p.house.toLowerCase();
+      if (seen[k]) continue;
+      seen[k] = 1;
+      items.push({ street: p.street, house: p.house, label: title, sub: sub });
+    }
+
+    if (items.length >= 6) break;
+  }
+
+  if (!items.length){ acHide(); return; }
+
+  AC.items = items;
+  AC.kind  = kind;
+  acAutoConfirm(kind, items);
+  acPaint(kind);
+}
+
+/* Набрал ровно как в подсказках — подтверждаем сами.
+   Заставлять человека кликать по варианту, который он уже ввёл буква в букву,
+   незачем: адрес от этого правильнее не станет. */
+function acAutoConfirm(kind, items){
+  const norm = v => String(v || '').toLowerCase().replace(/ё/g, 'е')
+                      .replace(/^(ул\.?|улица|пр-т|пр\.|проспект|пер\.?|переулок)\s+/,'').trim();
+
+  const street = norm(SHIP.street);
+  if (!street) return;
+
+  if (kind === 'street'){
+    const hit = items.some(it => norm(it.street) === street || norm(it.label) === street);
+    if (hit) SHIP.addrOk = true;
+    return;
+  }
+
+  // дом: и улица, и номер должны совпасть с существующим адресом
+  const house = String(SHIP.house || '').trim().toLowerCase();
+  if (!house) return;
+
+  const hit = items.some(it => norm(it.street) === street &&
+                               String(it.house || '').trim().toLowerCase() === house);
+  if (hit) SHIP.addrOk = true;
+}
+
+function acPaint(kind){
+  const box = $('#acList');
+  const inp = $(kind === 'house' ? '#fHouse' : '#fStreet');
+  if (!box || !inp) return;
+
+  box.innerHTML = AC.items.map((it, i) =>
+    '<div class="aci" data-i="' + i + '"><b>' + esc(it.label) + '</b>' +
+    (it.sub ? '<span>' + esc(it.sub) + '</span>' : '') + '</div>').join('');
+
+  box.style.display = 'block';
+  acPlace(box, inp);
+
+  box.querySelectorAll('.aci').forEach(el => {
+    el.onclick = (ev) => { ev.preventDefault(); acPick(+el.dataset.i); };
+  });
+  AC.opened = true;
+}
+
+function acPlace(box, inp){
+  if (!box || !inp) return;
+
+  const r = inp.getBoundingClientRect();
+  const door = $('#doorBox');
+  const baseW = door ? door.getBoundingClientRect().width : r.width;
+  const w = Math.max(200, Math.min(baseW, window.innerWidth - 24));
+
+  const kb = parseInt(getComputedStyle(document.documentElement)
+              .getPropertyValue('--kb'), 10) || 0;
+  const limit = window.innerHeight - kb - 10;
+
+  let top = r.bottom + 6;
+  let h   = Math.min(230, Math.max(96, limit - top));
+
+  if (limit - top < 96){                    // снизу не влезает — показываем сверху
+    h   = Math.min(230, Math.max(96, r.top - 10));
+    top = Math.max(8, r.top - 8 - h);
+  }
+
+  const left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+
+  box.style.width     = w + 'px';
+  box.style.left      = left + 'px';
+  box.style.top       = top + 'px';
+  box.style.maxHeight = h + 'px';
+}
+
+function acPick(i){
+  const it = AC.items[i];
+  if (!it) return;
+
+  SHIP.street = it.street;
+
+  if (AC.kind === 'house'){
+    SHIP.house = it.house || '';
+  } else if (!(SHIP.house || '').trim() && it.house){
+    SHIP.house = it.house;            // человек искал «Декабристов 4» — дом уже есть
+  }
+
+  const s = $('#fStreet'); if (s) s.value = SHIP.street;
+  const h = $('#fHouse');  if (h) h.value = SHIP.house || '';
+
+  SHIP.addrOk = true;
+  acHide();
+  saveShip();
+  paintDoorPreview();
+
+  // не заполнен дом — сразу ведём туда, где его выбирают из списка
+  if (!(SHIP.house || '').trim() && h && h.focus) h.focus();
+}
+
+/* тап мимо списка — закрываем */
+document.addEventListener('pointerdown', e => {
+  if (!AC.opened) return;
+  const box = $('#acList');
+  if (box && box.contains(e.target)) return;
+  if (e.target && (e.target.id === 'fStreet' || e.target.id === 'fHouse')) return;
+  acHide();
+}, true);
+
+/* страница прокрутилась — список едет за полем, а не остаётся висеть */
+window.addEventListener('scroll', () => {
+  if (!AC.opened) return;
+  const box = $('#acList');
+  const inp = $(AC.kind === 'house' ? '#fHouse' : '#fStreet');
+  if (box && inp) acPlace(box, inp);
+}, true);
 
 function loadShip(){
   try{
@@ -841,6 +1106,7 @@ function pickService(svc){
 
 /* выбор: в пункт выдачи или курьером до адреса */
 function pickType(t){
+  if (typeof acHide === 'function') acHide();
   SHIP.type = t;
   if (t === 'pvz'){ /* пункт нужен */ }
   saveShip(); paintMethod();
@@ -1206,7 +1472,12 @@ function shipReady(){
 
   if (SHIP.type === 'door'){
     // улица осмысленная и дом с цифрой — иначе курьер не найдёт
-    return normStreet(SHIP.street).length > 4 && /\d/.test(SHIP.house);
+    if (!(normStreet(SHIP.street).length > 4 && /\d/.test(SHIP.house))) return false;
+
+    // адрес обязан быть выбран из подсказок: набранное руками «Декбристов»
+    // курьер не найдёт, а посылка уедет не туда.
+    // если подсказки недоступны — не блокируем, иначе магазин встанет целиком
+    return SHIP.addrOk === true || AC.down === true;
   }
   return !!SHIP.pvz;
 }
@@ -1226,6 +1497,7 @@ function shipMissing(){
   if (SHIP.type === 'door'){
     if (normStreet(SHIP.street).length <= 4)          m.push('улица');
     if (!/\d/.test(SHIP.house || ''))                 m.push('номер дома');
+    if (!SHIP.addrOk && !AC.down)                     m.push('адрес из подсказок');
   } else if (!SHIP.pvz){
     m.push('пункт выдачи');
   }
