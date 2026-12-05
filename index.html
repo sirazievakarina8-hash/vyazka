@@ -119,11 +119,12 @@
 
   /* ─────────── категории на главной ─────────── */
   /* карусель на цилиндре: одна плитка впереди, соседние уходят в перспективу */
-  .cats{--cw:min(160px,43vw);position:relative;margin:6px 0 14px;
-    height:calc(var(--cw) * 1.26);
-    perspective:calc(var(--cw) * 3.8);perspective-origin:50% 46%;
-    transform-style:preserve-3d;touch-action:pan-y;user-select:none;
-    -webkit-user-select:none}
+  /* внешний слой только режет край: overflow на нём не ломает 3D внутри */
+  .cats{--cw:min(148px,36vw);position:relative;margin:6px 0 14px;
+    height:calc(var(--cw) * 1.28);overflow:hidden;
+    touch-action:pan-y;user-select:none;-webkit-user-select:none}
+  .carstage{position:absolute;inset:0;perspective:calc(var(--cw) * 3.8);
+    perspective-origin:50% 46%;transform-style:preserve-3d}
   .cat{position:absolute;left:50%;top:50%;width:var(--cw);height:var(--cw);
     background:none;border:none;padding:0;font-family:inherit;cursor:pointer;
     display:block;touch-action:pan-y;transform-origin:50% 50%;
@@ -145,8 +146,9 @@
   .cararr[disabled]{opacity:.28;pointer-events:none}
 
   /* одна-две категории — карусель не нужна, раскладываем просто */
-  .cats.flat{display:flex;justify-content:center;gap:14px;height:auto;
-    perspective:none;transform-style:flat;touch-action:auto}
+  .cats.flat{height:auto;overflow:visible;touch-action:auto}
+  .cats.flat .carstage{position:relative;inset:auto;display:flex;justify-content:center;
+    gap:14px;perspective:none;transform-style:flat}
   .cats.flat .cat{position:relative;left:auto;top:auto;transform:none!important;
     opacity:1!important;visibility:visible!important;z-index:auto!important}
   .cats.flat .cararr{display:none}
@@ -203,7 +205,7 @@
     .stile{height:210px;border-radius:16px}
     .stile .nm{font-size:15px;left:12px;right:12px;bottom:28px;letter-spacing:.09em}
     .stile .ct{font-size:12px;left:12px;bottom:11px}
-    .cats{--cw:178px}
+    .cats{--cw:210px}
     .cat .box{border-radius:20px}
 
     .garr{width:46px;height:46px}
@@ -2284,6 +2286,7 @@ function buildCats(){
   box.classList.toggle('flat', shown.length < 3);
   box.innerHTML =
     (shown.length > 2 ? arrow('l', -1, 'Предыдущая категория') + arrow('r', 1, 'Следующая категория') : '') +
+    '<div class="carstage">' +
     shown.map((c, i) => `
     <button class="cat" type="button" data-i="${i}" aria-label="${c.n}"
             onclick="openCat('${c.t}')">
@@ -2293,7 +2296,8 @@ function buildCats(){
         <span class="frost"></span>
         <svg viewBox="0 0 100 100">${ICONS[c.t] || ''}</svg>
       </span>
-    </button>`).join('');
+    </button>`).join('') +
+    '</div>';
 
   carReset();
 
@@ -2304,7 +2308,7 @@ function buildCats(){
 /* ───────────── карусель категорий ───────────── */
 const CAR = { pos:0, target:0, raf:0, drag:null, moved:0 };
 const CAR_SPREAD = 32;      // угол между соседними плитками, градусы
-const CAR_R      = 1.7;     // радиус цилиндра в ширинах плитки
+const CAR_R      = 1.55;    // радиус цилиндра в ширинах плитки
 
 function carCards(){ const b = $('#cats'); return b ? [...b.querySelectorAll('.cat')] : []; }
 function carReduce(){ return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
