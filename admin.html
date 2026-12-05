@@ -562,7 +562,9 @@ function openPrint(html, title){
    Формат: «Получатель: Имя · +7…» и «Куда: Город, адрес» */
 function parseCustomer(msg){
   const s = String(msg || '');
-  const out = { name:'', phone:'', city:'', address:'', method:'', point:'', kind:'' };
+  const out = { name:'', phone:'', city:'', cityCode:null, address:'',
+                street:'', house:'', flat:'',
+                method:'', point:'', kind:'' };
 
   out.courier = false;
   out.how = '';
@@ -605,6 +607,9 @@ function parseCustomer(msg){
   const mCity = s.match(/^Город:\s*(.+)$/m);
   if (mCity) out.city = mCity[1].trim();
 
+  const mCityCode = s.match(/^Код города:\s*(\d+)$/m);
+  if (mCityCode) out.cityCode = Number(mCityCode[1]);
+
   const mAddr = s.match(/^Адрес:\s*(.+)$/m);
   if (mAddr) out.address = mAddr[1].trim();
 
@@ -618,6 +623,25 @@ function parseCustomer(msg){
       else out.city = full;
     }
   }
+  return out;
+}
+
+/* «ул. Баумана, д. 15, кв. 3» → части.
+   Формат задаёт мини-приложение, поэтому делим по префиксам, а не по позиции:
+   если покупатель оставил квартиру пустой, элементов будет два, и это нормально. */
+function addressParts(full){
+  const out = { street:'', house:'', flat:'' };
+  const rest = [];
+
+  String(full || '').split(',').forEach(raw => {
+    const p = raw.trim();
+    if (!p) return;
+    if (!out.house && /^д\.\s*\S/.test(p))                     { out.house = p; return; }
+    if (!out.flat  && /^(кв|оф|пом)\.\s*\S/.test(p))            { out.flat  = p; return; }
+    rest.push(p);
+  });
+
+  out.street = rest.join(', ');
   return out;
 }
 
@@ -668,15 +692,43 @@ async function shipToCdek(orderId){
     toast('Этот заказ не через СДЭК: ' + (c.kind || c.method), true);
     return;
   }
-  if (!c.point){
-    toast(c.courier
-      ? 'Курьером до адреса — накладную оформляем в кабинете СДЭК, API везёт только до пункта'
-      : 'Нет кода пункта выдачи СДЭК', true);
-    return;
-  }
   if (!c.name || !c.phone){
     toast('Нет имени или телефона', true);
     return;
+  }
+
+  /* точка доставки: для ПВЗ — код пункта, для курьера — адрес.
+     Тарифы разные (136 и 137), поля в запросе взаимоисключающие. */
+  const delivery = { method:'cdek', name:c.name, phone:c.phone, shop:c.shop || 'mayak' };
+
+  if (c.courier){
+    const parts = addressParts(c.address);
+
+    if (!c.city){ toast('В заказе нет города — накладную придётся завести вручную', true); return; }
+    if (!parts.street || !parts.house){
+      toast('Адрес неполный: нужны улица и дом', true);
+      return;
+    }
+    if (!/\d/.test(parts.house)){
+      toast('В номере дома нет цифры — СДЭК такой адрес не примет', true);
+      return;
+    }
+
+    Object.assign(delivery, {
+      courier: true,
+      city: c.city,
+      cityCode: c.cityCode || null,
+      address: c.address,
+      street: parts.street,
+      house: parts.house,
+      flat: parts.flat
+    });
+  } else {
+    if (!c.point){
+      toast('Нет кода пункта выдачи СДЭК', true);
+      return;
+    }
+    delivery.point = c.point;
   }
 
   const btn = document.querySelector(`[data-ship="${orderId}"]`);
@@ -695,13 +747,7 @@ async function shipToCdek(orderId){
     queue.tasks.push({
       no: orderId,
       at: new Date().toISOString(),
-      delivery: {
-        method: 'cdek',
-        point: c.point,
-        name: c.name,
-        phone: c.phone,
-        shop: c.shop || 'mayak'
-      },
+      delivery,
       items: (o.items || []).map(i => ({
         sku: i.sku, title: i.title, type: i.type || '', price: i.price, qty: i.qty || 1
       }))
@@ -717,7 +763,7 @@ async function shipToCdek(orderId){
       })
     });
 
-    toast('Отправляю в СДЭК… номер появится через минуту');
+    toast((delivery.courier ? 'Курьером до двери · ' : '') + 'Отправляю в СДЭК… номер появится через минуту');
     setTimeout(() => checkShipResult(orderId), 25000);
 
   }catch(e){

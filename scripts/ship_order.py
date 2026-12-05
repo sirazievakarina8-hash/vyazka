@@ -11,10 +11,16 @@ data/ship_queue.json с заданием, GitHub Actions его забирает
 
 Тарифы:
   136 — Посылка, склад-склад: сдаёшь в ПВЗ, получатель забирает в ПВЗ (дешевле)
+  137 — Посылка, склад-дверь: сдаёшь в ПВЗ, курьер везёт получателю до двери
   138 — Посылка, дверь-склад: курьер забирает из магазина (дороже)
+
+Тариф 137 требует адрес, а не код пункта: в теле заказа вместо delivery_point
+уходит to_location с кодом города и строкой адреса. Поля несовместимы —
+если передать оба, СДЭК отклонит заказ.
 """
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -101,12 +107,49 @@ def parcel(items):
 
 # ═══════════════ заказ ═══════════════
 
+CITIES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "cities.json")
+
+
+def city_code_for(name, hint=None):
+    """Код населённого пункта СДЭК для to_location.
+
+    Мини-приложение присылает код вместе с городом — так надёжнее: в справочнике
+    205 городов с одинаковыми названиями (Иваново, Курган, Белый Яр…), и по имени
+    легко попасть в чужой. Разбор по названию — только запасной путь."""
+    if hint not in (None, ""):
+        try:
+            return int(hint)
+        except (TypeError, ValueError):
+            pass
+
+    want = (name or "").strip().lower()
+    if not want:
+        return None
+    try:
+        with open(CITIES_PATH, encoding="utf-8") as f:
+            cities = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+
+    exact = [c for c in cities if (c.get("name") or "").strip().lower() == want]
+    if len(exact) == 1:
+        return exact[0].get("code")
+    # «Киров, городской округ Киров» → сравниваем часть до запятой
+    short = [c for c in cities
+             if (c.get("name") or "").strip().lower().split(",")[0].strip() == want]
+    if len(short) == 1:
+        return short[0].get("code")
+    return None
+
+
 def build_order(task, token):
-    """Собирает тело запроса. Тариф 136 требует пункты, а не адреса."""
+    """Собирает тело запроса.
+
+    Для ПВЗ — тариф 136 и delivery_point (код пункта).
+    Для курьера — тариф 137 и to_location (код города + адрес одной строкой).
+    """
     d = task.get("delivery") or {}
-    pvz = (d.get("point") or "").strip()
-    if not pvz:
-        raise RuntimeError("не выбран пункт выдачи СДЭК")
+    courier = bool(d.get("courier"))
 
     p = parcel(task.get("items") or [])
     L, W, H = p["box"]
@@ -128,6 +171,40 @@ def build_order(task, token):
     else:
         phone = "+" + digits
 
+    body = {
+        "type": 1,
+        "comment": f"{task.get('no') or 'заказ'} · {shop}" + (" · курьер" if courier else ""),
+        "shipment_point": from_point,
+        "recipient": {"name": name, "phones": [{"number": phone}]},
+    }
+
+    if courier:
+        city = (d.get("city") or "").strip()
+        street = (d.get("street") or "").strip()
+        house = (d.get("house") or "").strip()
+        flat = (d.get("flat") or "").strip()
+
+        if not city:
+            raise RuntimeError("не указан город доставки")
+        if not street or not house:
+            raise RuntimeError("не указаны улица и дом — курьер не найдёт адрес")
+        if not re.search(r"\d", house):
+            raise RuntimeError("в номере дома нет цифры")
+
+        to_location = {"city": city, "address": ", ".join(x for x in (street, house, flat) if x)}
+        code = city_code_for(city, d.get("cityCode"))
+        if code:
+            to_location["code"] = code
+
+        body["tariff_code"] = 137          # посылка, склад-дверь
+        body["to_location"] = to_location
+    else:
+        pvz = (d.get("point") or "").strip()
+        if not pvz:
+            raise RuntimeError("не выбран пункт выдачи СДЭК")
+        body["tariff_code"] = 136          # посылка, склад-склад
+        body["delivery_point"] = pvz
+
     items = []
     for it in task.get("items") or []:
         items.append({
@@ -141,22 +218,15 @@ def build_order(task, token):
 
     ts = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
 
-    return {
-        "type": 1,
-        "tariff_code": 136,
-        "comment": f"{task.get('no') or 'заказ'} · {shop}",
-        "shipment_point": from_point,
-        "delivery_point": pvz,
-        "recipient": {"name": name, "phones": [{"number": phone}]},
-        "packages": [{
-            "number": f"{task.get('no') or 'VYAZ'}-{ts}"[:30],
-            "weight": max(p["weight_g"], 200),
-            "length": L, "width": W, "height": H,
-            "items": items or [{"name": "Вещь", "ware_key": "VYAZ-0",
-                                "payment": {"value": 0}, "cost": 0,
-                                "weight": 400, "amount": 1}],
-        }],
-    }
+    body["packages"] = [{
+        "number": f"{task.get('no') or 'VYAZ'}-{ts}"[:30],
+        "weight": max(p["weight_g"], 200),
+        "length": L, "width": W, "height": H,
+        "items": items or [{"name": "Вещь", "ware_key": "VYAZ-0",
+                            "payment": {"value": 0}, "cost": 0,
+                            "weight": 400, "amount": 1}],
+    }]
+    return body
 
 
 def create_order(body, token):

@@ -1338,10 +1338,11 @@ function shipData(){
   d.kind = SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс';
 
   if (SHIP.type === 'door'){
-    d.courier = true;
-    d.kind    = (SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс') + ' · курьером';
-    d.address = addressLine();          // город уходит отдельным полем, чтобы не ломать разбор по запятым
-    d.point   = '';
+    d.courier  = true;
+    d.kind     = (SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс') + ' · курьером';
+    d.address  = addressLine();    // город отдельным полем, чтобы не ломать разбор по запятым
+    d.cityCode = SHIP.cityCode;    // в справочнике есть города-тёзки — код надёжнее названия
+    d.point    = '';
   }else{
     d.kind += ' · ПВЗ';
     const pv = SHIP.pvz || {};
@@ -1848,6 +1849,7 @@ async function notifySeller(order){
     ship.push(d.kind);
     if (d.point) ship.push('Код ПВЗ: ' + d.point);
     if (d.city)  ship.push('Город: ' + d.city);
+    if (d.courier && d.cityCode) ship.push('Код города: ' + d.cityCode);
     ship.push('Адрес: ' + (d.address || '—'));
   } else if (c.city || c.address){
     ship.push('Куда: ' + [c.city, c.address].filter(Boolean).join(', '));
