@@ -112,6 +112,32 @@
     font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;
     text-decoration:underline;text-underline-offset:2px}
 
+  /* ─────────── категории на главной ─────────── */
+  .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px 8px;margin:2px 0 10px}
+  .cat{background:none;border:none;padding:0;font-family:inherit;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    touch-action:manipulation}
+  .cat .box{width:100%;aspect-ratio:1;background:var(--chip);border-radius:15px;
+    display:flex;align-items:center;justify-content:center;color:#111;
+    transition:background .14s,transform .12s}
+  .cat .box svg{width:30px;height:30px;display:block}
+  .cat:active .box{background:#e7e7ec;transform:scale(.96)}
+  .cat .nm{font-size:10.8px;font-weight:700;line-height:1.15;text-align:center;
+    color:var(--text);letter-spacing:-.1px}
+  .cat .ct{font-size:9.8px;font-weight:600;color:var(--muted);margin-top:-3px}
+
+  /* «Все вещи» строкой под категориями */
+  .catall{display:flex;align-items:center;gap:7px;width:100%;background:none;border:none;
+    padding:2px 2px 14px;font-family:inherit;font-size:13px;font-weight:700;
+    color:var(--text);cursor:pointer;text-align:left}
+  .catall .n{color:var(--muted);font-weight:600;font-size:12px}
+  .catall svg{margin-left:auto;opacity:.42}
+
+  /* ── шапка списка: назад + название категории ── */
+  .ghead .back{background:none;border:none;padding:0 2px 0 0;margin-right:1px;
+    display:flex;align-items:center;color:var(--text);cursor:pointer}
+  .ghead{align-items:center}
+
   /* широкое окно (Telegram Web, десктоп): баннер выше, мозаика в один ряд */
   @media (min-width:700px){
     .hero{height:392px;border-radius:22px}
@@ -126,6 +152,9 @@
     .stile{height:210px;border-radius:16px}
     .stile .nm{font-size:16px;left:12px;bottom:28px}
     .stile .ct{font-size:12px;left:12px;bottom:11px}
+    .cats{grid-template-columns:repeat(8,1fr);gap:12px}
+    .cat .box svg{width:34px;height:34px}
+    .cat .nm{font-size:12px}
     .garr{width:46px;height:46px}
     .garr.prev{left:16px}
     .garr.next{right:16px}
@@ -598,10 +627,19 @@
     <input id="q" placeholder="Поиск товаров" autocomplete="off">
   </div>
 
+  <!-- ─── категории ─── -->
+  <div class="cats" id="cats"></div>
+  <button class="catall" id="catAll" onclick="openCat(null)">
+    <span>Все вещи</span><span class="n" id="catAllN"></span>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12h13M13 6l6 6-6 6"/></svg>
+  </button>
+
   <!-- ─── полки по стилю ─── -->
   <div class="styles" id="styles"></div>
 
-  <!-- ─── бренды ─── -->
+  <!-- ─── список вещей ─── -->
   <div class="chips" id="chips"></div>
 
   <div class="fbar" id="filterBar">
@@ -614,6 +652,11 @@
   </div>
 
   <div class="ghead" id="ghead">
+    <button class="back" onclick="goHome()" aria-label="К категориям">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 5l-7 7 7 7"/></svg>
+    </button>
     <b id="gTitle">Все вещи</b>
     <span class="cnt" id="gCount"></span>
     <button class="rst" id="gReset" style="display:none" onclick="resetAll()">Сбросить</button>
@@ -880,7 +923,7 @@
 <div id="acList"></div>
 
 <nav class="nav">
-  <button class="on" data-v="catalog" onclick="go('catalog')">
+  <button class="on" data-v="catalog" onclick="goHome()">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
       <rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5.5A2.5 2.5 0 0110.5 3h3A2.5 2.5 0 0116 5.5V7"/>
     </svg>Каталог</button>
@@ -2056,6 +2099,7 @@ async function loadCatalog(){
   }
   render();
   restoreCart();
+  go('catalog');        // стартовое состояние: главная с категориями, без сетки товаров
 }
 
 /* ─────────── стартовая: баннер, полки по стилю, бренды ─────────── */
@@ -2121,6 +2165,113 @@ function heroPhotos(){
   return out.slice(0, 4);
 }
 
+/* ─────────── категории на главной ───────────
+   Иконки временные, нарисованы здесь же в SVG (линейные, как в маркетплейсах).
+   Когда будут готовы свои — меняется только путь внутри ICONS, разметка не трогается. */
+const ICONS = {
+  'Куртка':
+    '<path d="M18 13 11 11 6.5 20.5 12 26.5 14 24.5V42h20V24.5l2 2L41.5 20.5 37 11l-7 2-6 6Z"/>' +
+    '<path d="M24 19v23"/><path d="M16 32.5h4M28 32.5h4"/>',
+
+  'Ветровка':
+    '<path d="M17.5 14 11 12 6.5 21 12 27l2-2v17h20V25l2 2L41.5 21 37 12l-6.5 2"/>' +
+    '<path d="M17.5 14c2 4.5 11 4.5 13 0"/><path d="M24 17.5V42"/><path d="M9.5 19.5h4M34.5 19.5h4"/>',
+
+  'Свитер':
+    '<path d="M17.5 14 10.5 12 6 22.5l.5 10.5 4.5 1.5 2.5-10.5V42h17V24l2.5 10.5 4.5-1.5.5-10.5L37.5 12l-7 2c-2 3.5-11 3.5-13 0Z"/>' +
+    '<path d="M13.5 38.5h17"/><path d="M17 42v-3.5M22 42v-3.5M27 42v-3.5M32 42v-3.5"/>',
+
+  'Худи':
+    '<path d="M17 15 11.5 13 6.5 21.5 12 27.5l2-2V42h20V25.5l2 2L41.5 21.5 36.5 13 31 15"/>' +
+    '<path d="M18 14.5C17 8 21 5.5 24 5.5S31 8 30 14.5c-2.5 3-9.5 3-12 0Z"/>' +
+    '<path d="M18 31.5V37h12v-5.5"/>',
+
+  'Лонгслив':
+    '<path d="M18 13.5 11 11.5 6.5 22l.5 11 4.5 1 2-10v18h17V24l2 10 4.5-1 .5-11L37 11.5l-7 2c-2 3-10 3-12 0Z"/>' +
+    '<path d="M6.8 30l4.4 1M41.2 30l-4.4 1"/>',
+
+  'Футболка':
+    '<path d="M18.5 13.5 12 11.5 6.5 20.5l6 5L15 23v19h18V23l2.5 2.5 6-5-5.5-9-6.5 2c-2 3.5-9 3.5-11 0Z"/>',
+
+  'Жилет':
+    '<path d="M17.5 12.5 11.5 11.5v8.5c0 4.5 3 7 3 11V42h19V31c0-4 3-6.5 3-11v-8.5l-6 1-6.5 7Z"/>' +
+    '<path d="M24 19.5V42"/>',
+
+  'Свитшот':
+    '<path d="M17.5 14 11 12 6.5 22 7 33l4.5 1 2-10v18h17V24l2 10 4.5-1 .5-11L37 12l-6.5 2c-2 3.5-11 3.5-13 0Z"/>' +
+    '<path d="M13.5 37h17"/>',
+};
+
+/* порядок фиксированный: плитки не прыгают, когда вещь продаётся */
+const CATS = [
+  { t:'Куртка',   n:'Куртки'     },
+  { t:'Ветровка', n:'Ветровки'   },
+  { t:'Свитер',   n:'Свитера'    },
+  { t:'Худи',     n:'Худи'       },
+  { t:'Свитшот',  n:'Свитшоты'   },
+  { t:'Лонгслив', n:'Лонгсливы'  },
+  { t:'Футболка', n:'Футболки'   },
+  { t:'Жилет',    n:'Жилеты'     },
+];
+
+let CAT    = null;    // выбранная категория
+let INLIST = false;   // false — главная с категориями, true — список вещей
+
+function catTitle(t){
+  const c = CATS.find(x => x.t === t);
+  return c ? c.n : (t || 'Все вещи');
+}
+
+function buildCats(){
+  const box = $('#cats');
+  if (!box || !ITEMS) return;
+
+  const avail = ITEMS.filter(i => !isSold(i));
+  const cnt = {};
+  avail.forEach(i => { if (i.type) cnt[i.type] = (cnt[i.type] || 0) + 1; });
+
+  /* показываем только то, что реально есть в наличии */
+  box.innerHTML = CATS.filter(c => cnt[c.t]).map(c => `
+    <button class="cat" type="button" onclick="openCat('${c.t}')">
+      <span class="box">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">${ICONS[c.t] || ''}</svg>
+      </span>
+      <span class="nm">${c.n}</span>
+      <span class="ct">${cnt[c.t]}</span>
+    </button>`).join('');
+
+  const all = $('#catAllN');
+  if (all) all.textContent = '· ' + avail.length + ' ' + plural(avail.length, 'вещь', 'вещи', 'вещей');
+}
+
+/* тап по категории — открываем список только с этими вещами */
+function openCat(type){
+  CAT = type || null;
+  INLIST = true;
+
+  /* фильтры и поиск сбрасываем: иначе категория откроется пустой */
+  FILTER = 'all';
+  GROUP  = 'all';
+  APPLIED = { types:[], styles:[], sizes:[], brands:[], colors:[], cond:[], price:0 };
+  SORT = 'new';
+  if ($('#q')) $('#q').value = '';
+  if ($('#sortBtn')) $('#sortBtn').textContent = SORTS[0][1];
+  buildChips();
+
+  go('catalog');
+}
+
+/* назад к категориям */
+function goHome(){
+  CAT = null;
+  INLIST = false;
+  FILTER = 'all';
+  GROUP = 'all';
+  buildChips();
+  go('catalog');
+}
+
 function buildHome(){
   if (!ITEMS || !ITEMS.length) return;
 
@@ -2139,6 +2290,7 @@ function buildHome(){
     brands.size + ' ' + plural(brands.size, 'бренд', 'бренда', 'брендов')
   ].filter(Boolean).join('<i></i>');
 
+  buildCats();
   buildStyles();
   buildChips();
 }
@@ -2165,6 +2317,18 @@ function buildStyles(){
 
 function setGroup(k){
   GROUP = (GROUP === k) ? 'all' : k;   // повторный тап по той же полке снимает её
+
+  /* на главной полка — это тоже вход в список, иначе тап уходит в пустоту */
+  if (!INLIST){
+    INLIST = true;
+    CAT = null;
+    FILTER = 'all';
+    if ($('#q')) $('#q').value = '';
+    buildChips();
+    go('catalog');
+    return;
+  }
+
   buildStyles();
   render();
   if (GROUP !== 'all') scrollToGrid();
@@ -2176,8 +2340,7 @@ function scrollToGrid(){
 }
 
 function goCat(){
-  go('catalog');
-  setTimeout(scrollToGrid, 80);
+  openCat(null);          // все вещи списком
 }
 
 /* Бренды: только те, что реально есть в наличии, с количеством вещей */
@@ -2224,7 +2387,8 @@ function paintHead(n){
   const pluralN = n + ' ' + plural(n, 'вещь', 'вещи', 'вещей');
 
   let title = pluralN, cnt = '';        // общий список: «19 вещей»
-  if (g){                     title = g.n;        cnt = pluralN; }
+  if (CAT){                   title = catTitle(CAT); cnt = pluralN; }
+  else if (g){                title = g.n;        cnt = pluralN; }
   else if (FILTER === 'new'){ title = 'Новинки';   cnt = pluralN; }
   else if (FILTER !== 'all'){ title = FILTER;      cnt = pluralN; }
 
@@ -2250,6 +2414,9 @@ function fix(s){
 function visible(){
   const q = fix($('#q').value.trim());
   let arr = ITEMS.filter(i => !isSold(i));
+
+  // категория
+  if (CAT) arr = arr.filter(i => i.type === CAT);
 
   // полка по стилю
   if (GROUP !== 'all') arr = arr.filter(i => groupOf(i) === GROUP);
@@ -2549,6 +2716,14 @@ function wireTiles(){
 function render(){
   const arr = visible();
   paintHead(arr.length);
+
+  /* на главной товаров нет: категории вместо стены вещей, сетку не строим зря */
+  if (!INLIST){
+    $('#grid').innerHTML = '';
+    $('#empty').style.display = 'none';
+    return;
+  }
+
   $('#empty').style.display = arr.length ? 'none' : 'block';
   $('#grid').innerHTML = arr.map(i => {
     const ph  = (i.photos && i.photos.length) ? i.photos : (i.photo ? [i.photo] : []);
@@ -3444,12 +3619,22 @@ function go(view){
   /* Шапка каталога — логотип, поиск, фильтры, сортировка — нужна только в каталоге.
      Раньше поиск и чипы прятались, а кнопки «Фильтры» и «Сначала новые» оставались
      висеть над корзиной и отнимали место на телефоне. */
-  ['#shopHead', '#hero', '#searchBox', '#styles', '#chips', '#filterBar', '#ghead'].forEach(sel => {
+  /* Главная — это категории, список — это вещи.
+     Раньше и то и другое висело одним экраном: стена товаров под баннером. */
+  const onHome = isCatalog && !INLIST;
+  const onList = isCatalog &&  INLIST;
+
+  ['#shopHead', '#hero', '#searchBox', '#cats', '#catAll', '#styles'].forEach(sel => {
     const el = $(sel);
-    if (el) el.style.display = isCatalog ? '' : 'none';
+    if (el) el.style.display = onHome ? '' : 'none';
   });
 
-  $('#grid').style.display     = isCatalog ? '' : 'none';
+  ['#chips', '#filterBar', '#ghead'].forEach(sel => {
+    const el = $(sel);
+    if (el) el.style.display = onList ? '' : 'none';
+  });
+
+  $('#grid').style.display     = onList ? '' : 'none';
   $('#empty').style.display    = 'none';
   $('#cartView').style.display     = isCart ? 'block' : 'none';
   $('#checkoutView').style.display = isCheckout ? 'block' : 'none';
@@ -3480,6 +3665,9 @@ function go(view){
     } else if (isCheckout){
       tg.BackButton.show();
       tg.BackButton.onClick(() => go('cart'));
+    } else if (isCatalog && INLIST){
+      tg.BackButton.show();
+      tg.BackButton.onClick(goHome);
     } else if (!OPEN_ID){
       tg.BackButton.hide();
     }
