@@ -151,6 +151,7 @@
   .tt{font-size:23px;font-weight:800;margin:12px 0 14px}
   .ts{font-size:14px;color:var(--muted);line-height:1.6}
   .tsum{font-size:26px;font-weight:800;margin:16px 0 6px}
+  .tpay{font-size:13px;font-weight:700;margin-top:8px;line-height:1.4}
   .tdel{font-size:12.5px;color:var(--muted);line-height:1.45;margin-bottom:14px}
   .tnote{font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:22px}
   .tbtn{width:100%;height:48px;border:none;border-radius:12px;background:#0f0f0f;
@@ -330,6 +331,27 @@
   body.noNav.kb .total{bottom:calc(10px + env(safe-area-inset-bottom) + var(--kb,0px))}
 
   #checkoutView{padding-bottom:20px}
+  .paywhen{font-size:12px;font-weight:600;line-height:1.45;margin:-2px 0 12px;
+    display:flex;gap:7px;align-items:flex-start;color:var(--text)}
+  .paywhen:empty{display:none}
+
+  /* ─────────── оплата ─────────── */
+  #payView{padding-bottom:20px}
+  .pcard{background:#fff;border:1px solid var(--line);border-radius:14px;
+    padding:2px 14px;margin-bottom:16px}
+  .prow{display:flex;gap:12px;justify-content:space-between;align-items:baseline;
+    padding:10px 0;border-bottom:1px solid #f3f3f4;font-size:13.5px;line-height:1.35}
+  .prow:last-child{border-bottom:none}
+  .prow .t{min-width:0}
+  .prow .v{font-weight:700;white-space:nowrap;flex:0 0 auto}
+  .prow.mut .t{color:var(--muted)}
+  .prow.mut .v{font-weight:600;color:var(--muted)}
+  .prow.sum{border-top:1px solid var(--line);border-bottom:none;
+    margin-top:2px;padding-top:12px;font-size:14px;font-weight:700}
+  .prow.sum .v{font-size:17px;font-weight:800}
+  .paydemo{background:#faf7ef;border:1px solid #efe6cf;border-radius:12px;
+    padding:11px 13px;font-size:12px;line-height:1.5;color:#6b5b2e;margin-top:14px}
+  .paydemo b{color:#3d3110}
 </style>
 </head>
 <body>
@@ -454,6 +476,7 @@
           </button>
         </div>
         <div class="dmnote" id="dmNote"></div>
+        <div class="paywhen" id="payWhen"></div>
 
         <!-- самовывоз -->
         <div id="pickupBox">
@@ -524,6 +547,40 @@
     </div>
 
     <div id="shipPrice" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ─────────── ОПЛАТА ─────────── -->
+<div id="payView" style="display:none" class="wrap">
+  <div class="phead">
+    <button class="pback" type="button" onclick="go('checkout')" aria-label="Назад к доставке">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <span>Оплата</span>
+  </div>
+
+  <div class="pcard" id="payItems"></div>
+
+  <div class="stp">
+    <div class="stn"><span class="stnum">1</span> Как оплатить</div>
+    <div class="stb">
+      <div class="dmeth">
+        <button class="dm on" id="pmSbp" type="button" onclick="pickPay('sbp')">
+          <span class="dmi">⚡</span><span class="dmt">СБП</span><span class="dms">по QR-коду</span>
+        </button>
+        <button class="dm" id="pmCard" type="button" onclick="pickPay('card')">
+          <span class="dmi">💳</span><span class="dmt">Карта</span><span class="dms">Мир · Visa · MC</span>
+        </button>
+      </div>
+      <div class="hint" id="payHow" style="margin:0"></div>
+    </div>
+  </div>
+
+  <div class="paydemo" id="payDemo" style="display:none">
+    <b>Приём платежей ещё не подключён.</b> Кнопка ниже пока не списывает деньги:
+    заказ уйдёт продавцу как неоплаченный, он свяжется и предложит оплату.
   </div>
 </div>
 
@@ -1210,6 +1267,15 @@ function paintMethod(){
     }else{
       note.className = 'dmnote'; note.innerHTML = '';
     }
+  }
+
+  /* когда человек платит: на самовывозе — в магазине, на доставке — сразу.
+     Это тот вопрос, который иначе задают в личку перед оплатой. */
+  const pw = $('#payWhen');
+  if (pw){
+    pw.textContent = pickup
+      ? 'Оплата при получении в магазине — наличными или картой.'
+      : 'Оплата сразу после оформления — СБП или картой.';
   }
 
   // блоки
@@ -2110,7 +2176,7 @@ function renderCart(){
 /* Итог = вещи + доставка. Самовывоз ничего не добавляет */
 function paintTotal(){
   const sum = cartSum();
-  const onCk = (typeof VIEW !== 'undefined') && VIEW === 'checkout';
+  const onCk = (typeof VIEW !== 'undefined') && (VIEW === 'checkout' || VIEW === 'pay');
 
   /* в корзине доставка ещё не выбрана — итог только по вещам.
      на оформлении доставка уже посчитана и входит в сумму */
@@ -2129,7 +2195,12 @@ function paintTotal(){
 
   const btn = $('#checkout');
   if (btn && !btn.disabled){
-    btn.textContent = onCk ? 'Подтвердить заказ' : 'Перейти к оформлению';
+    const isPay = (typeof VIEW !== 'undefined') && VIEW === 'pay';
+    if (isPay)      btn.textContent = 'Оплатить ' + money(sum + add);
+    else if (onCk)  btn.textContent = SHIP.method === 'pickup'
+                                       ? 'Подтвердить заказ'
+                                       : 'Перейти к оплате';
+    else            btn.textContent = 'Перейти к оформлению';
   }
 }
 
@@ -2188,6 +2259,14 @@ async function notifySeller(order){
     ship.push('Куда: ' + [c.city, c.address].filter(Boolean).join(', '));
   }
 
+  // как оплачено — продавцу это нужно знать ДО звонка, иначе он ждёт денег, которых нет
+  if (order.payment){
+    const p = order.payment;
+    if (p.status === 'demo')          ship.push('Оплата: НЕ оплачено — эквайринг не подключён');
+    else if (p.mode === 'on_receipt') ship.push('Оплата: при получении, наличными или картой');
+    else                              ship.push('Оплачено: ' + (p.label || 'онлайн'));
+  }
+
   // вес и цена доставки — продавцу нужно знать, что класть в коробку
   if (d.method !== 'pickup' && d.kg){
     ship.push('Посылка: ' + d.kg.toFixed(1) + ' кг' +
@@ -2220,12 +2299,37 @@ async function notifySeller(order){
   }
 }
 
-function checkout(){
+/* ─────────── оформление → оплата ─────────── */
+
+/* Способ оплаты и её состояние.
+   demo = true — вместо эквайринга заглушка: деньги НЕ списываются, заказ уходит
+   продавцу как неоплаченный. Когда подключим Точку Банк — поставим false
+   и заработает payStart(). */
+const PAY = { method:'sbp', demo:true, busy:false };
+const PAY_NAMES = { sbp:'СБП', card:'карта' };
+
+/* Черновик заказа: собирается один раз, оплата на него уже не влияет */
+function buildOrder(){
   const items = Object.entries(CART).map(([id,n]) => {
     const i = ITEMS.find(x => x.id === +id);
     return { id:+id, sku:i.sku||'', title:i.title, size:i.size||'', price:i.price, qty:n };
   });
-  if (!items.length) return;
+  const ship = shipData();
+  return {
+    action:'order', total: grandTotal(), subtotal: cartSum(), items,
+    customer: {
+      name: ship.name, phone: ship.phone,
+      city: ship.city, address: ship.address
+    },
+    delivery: ship,
+    service: ship.service
+  };
+}
+
+/* Кнопка на экране доставки. Самовывоз — платить нечего, сразу отправляем.
+   Доставка — сначала оплата, потом заказ уходит продавцу. */
+function checkout(){
+  if (!Object.keys(CART).length) return;
 
   // без контактов и способа получения продавец не поймёт, куда ехать
   saveShip();
@@ -2251,33 +2355,118 @@ function checkout(){
     return;
   }
 
-  const ship = shipData();
-  const payload = {
-    action:'order', total: grandTotal(), subtotal: cartSum(), items,
-    customer: {
-      name: ship.name, phone: ship.phone,
-      city: ship.city, address: ship.address
-    },
-    delivery: ship,
-    service: ship.service
-  };
-  const json = JSON.stringify(payload);
+  /* самовывоз — оплата при получении: платёжный экран не нужен */
+  if (SHIP.method === 'pickup'){
+    commitOrder(buildOrder(), { mode:'on_receipt', status:'on_receipt', label:'при получении' });
+    return;
+  }
+
+  /* доставка — оплата сразу, до передачи заказа продавцу */
+  go('pay');
+}
+
+/* ─────────── экран оплаты ─────────── */
+function pickPay(m){
+  PAY.method = m;
+  renderPay();
+}
+
+function renderPay(){
+  const box = $('#payItems');
+  if (box){
+    const rows = Object.entries(CART).map(([id,n]) => {
+      const i = ITEMS.find(x => x.id === +id); if (!i) return '';
+      const t = esc(i.title) + (i.size ? ' · ' + esc(i.size) : '');
+      return `<div class="prow"><span class="t">${t}</span><span class="v">${money(i.price*n)}</span></div>`;
+    });
+
+    const c = shipCost(SHIP.method);
+    const add = (c && !c.over && !c.noCity && typeof c.price === 'number') ? c.price : 0;
+    const kind = SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс';
+    const how  = SHIP.type === 'door' ? 'курьером' : 'в пункт выдачи';
+    rows.push(`<div class="prow mut"><span class="t">Доставка · ${kind}, ${how}</span>
+      <span class="v">${add ? money(add) : 'бесплатно'}</span></div>`);
+    rows.push(`<div class="prow sum"><span class="t">Итого</span>
+      <span class="v">${money(grandTotal())}</span></div>`);
+    box.innerHTML = rows.join('');
+  }
+
+  const a = $('#pmSbp'), b = $('#pmCard');
+  if (a) a.classList.toggle('on', PAY.method === 'sbp');
+  if (b) b.classList.toggle('on', PAY.method === 'card');
+
+  const h = $('#payHow');
+  if (h){
+    if (PAY.demo){
+      /* пока заглушка — описываем способ, а не действие, которого не будет */
+      h.textContent = PAY.method === 'sbp'
+        ? 'СБП — оплата по QR-коду из приложения банка, без комиссии.'
+        : 'Карта — Мир, Visa или Mastercard. Данные карты у нас не хранятся.';
+    } else {
+      h.textContent = PAY.method === 'sbp'
+        ? 'Откроется приложение банка — останется подтвердить платёж. Комиссии нет.'
+        : 'Введёте номер карты на защищённой странице банка. Данные карты у нас не хранятся.';
+    }
+  }
+
+  const demo = $('#payDemo');
+  if (demo) demo.style.display = PAY.demo ? 'block' : 'none';
+}
+
+function payNow(){
+  if (PAY.busy) return;
+  if (!Object.keys(CART).length) return;
+
+  PAY.busy = true;
+  const btn = $('#checkout');
+  if (btn){ btn.disabled = true; btn.textContent = 'Провожу оплату…'; }
+
+  const order = buildOrder();
+
+  if (PAY.demo){
+    /* Заглушка: показываем ход оплаты, но денег не трогаем и статус
+       честно помечаем как «не оплачено» — иначе продавец решит, что деньги пришли. */
+    setTimeout(() => {
+      PAY.busy = false;
+      if (btn) btn.disabled = false;
+      commitOrder(order, { mode:'online', status:'demo', method:PAY.method,
+                           label: PAY_NAMES[PAY.method] || PAY.method });
+    }, 900);
+    return;
+  }
+
+  payStart(order).catch(err => {
+    console.warn('платёж не прошёл:', err && err.message);
+    PAY.busy = false;
+    if (btn){ btn.disabled = false; btn.textContent = 'Повторить оплату'; }
+    alert('Платёж не прошёл. Попробуйте ещё раз или напишите продавцу — оформим с оплатой при получении.');
+  });
+}
+
+/* Точка интеграции с Точкой Банком: здесь будет создание платежа и QR/редирект.
+   Вызывается только когда PAY.demo = false. */
+async function payStart(order){
+  throw new Error('эквайринг не подключён');
+}
+
+/* Заказ уходит продавцу. Второй аргумент — как он оплачен. */
+function commitOrder(order, payment){
+  order.payment = payment;
 
   const btn = $('#checkout');
-  if (btn && btn.disabled) return;
   if (btn){ btn.disabled = true; btn.textContent = 'Отправляю…'; }
+
+  const json = JSON.stringify(order);
 
   // 1. пуш продавцу — не ждём ответа, чтобы кнопка не «висела»
   let pushOk = false;
   Promise.resolve()
-    .then(() => notifySeller(payload))
+    .then(() => notifySeller(order))
     .then(ok => { pushOk = !!ok; })
     .catch(() => {});
 
   // 2. боту, если открыто в Telegram.
-  //    ВАЖНО: в Telegram sendData бросает исключение, если мини-приложение
-  //    открыто не из кнопки бота. Раньше это обрывало всю функцию —
-  //    и покупатель видел, что кнопка «не нажимается».
+  //    ВАЖНО: sendData бросает исключение, если мини-приложение открыто не из кнопки бота.
   let tgOk = false;
   try{
     if (tg && typeof tg.sendData === 'function'){
@@ -2291,7 +2480,7 @@ function checkout(){
   // 3. вещи сразу исчезают у ЭТОГО покупателя:
   //    кто-то мог успеть купить раньше — второй раз он их не увидит и не закажет
   const now = new Date().toISOString();
-  payload.items.forEach(it => {
+  order.items.forEach(it => {
     MINE[it.id] = now;
     if (!SOLD[it.id]) SOLD[it.id] = now;
   });
@@ -2299,12 +2488,37 @@ function checkout(){
 
   // 4. экран благодарности — показываем ВСЕГДА, что бы ни случилось выше
   setTimeout(() => {
-    if (btn){ btn.disabled = false; btn.textContent = 'Оформить заказ'; }
-    showThanks(payload, { tgOk, pushOk });
+    if (btn) btn.disabled = false;
+    showThanks(order, { tgOk, pushOk });
   }, 120);
 }
 
 /* ─────────── заказ отправлен ─────────── */
+
+/* Что сказать покупателю про деньги. Врать про «оплачено» нельзя:
+   при демо-заглушке деньги не ушли, и человек не должен этого не знать. */
+function payLine(p){
+  p = p || {};
+  if (p.mode === 'on_receipt') return '💵 Оплата при получении в магазине';
+  if (p.status === 'demo')     return '⚠️ Платёж не проведён: эквайринг ещё не подключён';
+  if (p.status === 'paid')     return '✅ Оплачено · ' + (p.label || 'онлайн');
+  return '';
+}
+
+/* Подпись под суммой: для каждого способа оплаты своя правда.
+   При заглушке нельзя писать «заказ принят, всё хорошо» — человек должен
+   понимать, что деньги не ушли и платить будет по ссылке. */
+function thanksNote(order, status){
+  const p = order.payment || {};
+  if (p.status === 'demo')
+    return 'Деньги не списаны — эквайринг ещё не подключён.<br>Продавец пришлёт ссылку на оплату.';
+  if (p.mode === 'on_receipt')
+    return 'Оплатите при получении — наличными или картой.<br>Вещи отложены: их больше не купит кто-то другой.';
+  if (status && (status.pushOk || status.tgOk))
+    return 'Продавец получил уведомление и свяжется с тобой.<br>Вещи отложены — их больше не купит кто-то другой.';
+  return 'Заказ сохранён. Если продавец не отзовётся в течение часа — напиши ему в Telegram.';
+}
+
 function showThanks(order, status){
   const old = document.getElementById('thanks');
   if (old) old.remove();
@@ -2322,6 +2536,7 @@ function showThanks(order, status){
         ).join('<br>')}
       </div>
       <div class="tsum">${money(order.total)}</div>
+      <div class="tpay">${payLine(order.payment)}</div>
       <div class="tdel">${esc((function(){
         const d = order.delivery || {};
         if (d.method === 'pickup') return 'Заберёшь в магазине: ' + (d.point || '');
@@ -2329,9 +2544,7 @@ function showThanks(order, status){
         return '';
       })())}</div>
       <div class="tnote">
-        ${(status && (status.pushOk || status.tgOk))
-          ? 'Продавец получил уведомление и свяжется с тобой.<br>Вещи отложены — их больше не купит кто-то другой.'
-          : 'Заказ сохранён. Если продавец не отзовётся в течение часа — напиши ему в Telegram.'}
+        ${thanksNote(order, status)}
       </div>
       <button class="tbtn" onclick="finishOrder()">Понятно</button>
     </div>`;
@@ -2394,10 +2607,12 @@ function go(view){
   const isCatalog  = view === 'catalog';
   const isCart     = view === 'cart';
   const isCheckout = view === 'checkout';
+  const isPay      = view === 'pay';
+  const isStep     = isCart || isCheckout || isPay;   /* шаги покупки */
 
   document.querySelectorAll('.nav button').forEach(b =>
     b.classList.toggle('on', b.dataset.v === view ||
-                             (isCheckout && b.dataset.v === 'cart')));
+                             (isStep && !isCart && b.dataset.v === 'cart')));
 
   /* Шапка каталога — логотип, поиск, фильтры, сортировка — нужна только в каталоге.
      Раньше поиск и чипы прятались, а кнопки «Фильтры» и «Сначала новые» оставались
@@ -2411,16 +2626,18 @@ function go(view){
   $('#empty').style.display    = 'none';
   $('#cartView').style.display     = isCart ? 'block' : 'none';
   $('#checkoutView').style.display = isCheckout ? 'block' : 'none';
+  $('#payView').style.display      = isPay ? 'block' : 'none';
   $('#profView').style.display     = view === 'profile' ? 'block' : 'none';
 
   /* панель с итогом живёт на обоих шагах оформления */
-  const showBar = (isCart || isCheckout) && cartCount() > 0;
+  const showBar = isStep && cartCount() > 0;
   $('#totalBar').style.display = showBar ? 'block' : 'none';
 
   /* на оформлении прячем нижнее меню — лишние 66 px под поля и клавиатуру */
-  document.body.classList.toggle('noNav', isCheckout);
+  document.body.classList.toggle('noNav', isStep && !isCart);
 
-  if (isCart || isCheckout) renderCart();
+  if (isStep) renderCart();
+  if (isPay)  renderPay();
   if (view === 'profile') renderArchive();
   if (isCatalog) render();
 
@@ -2430,7 +2647,10 @@ function go(view){
 
   /* системная «назад» в Telegram: с оформления — в корзину */
   if (tg && tg.BackButton){
-    if (isCheckout){
+    if (isPay){
+      tg.BackButton.show();
+      tg.BackButton.onClick(() => go('checkout'));
+    } else if (isCheckout){
       tg.BackButton.show();
       tg.BackButton.onClick(() => go('cart'));
     } else if (!OPEN_ID){
@@ -2441,6 +2661,7 @@ function go(view){
 
 /* кнопка внизу: в корзине ведёт на оформление, на оформлении отправляет заказ */
 function cartNext(){
+  if (VIEW === 'pay'){ payNow(); return; }
   if (VIEW === 'checkout'){ checkout(); return; }
   if (!cartCount()) return;
   go('checkout');
