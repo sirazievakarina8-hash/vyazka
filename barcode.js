@@ -89,7 +89,8 @@ function barcodeToSku(code){
 
 const LABEL_SIZES = {
   cdek:   { w: 100, h: 150, name: 'СДЭК 100×150' },
-  yandex: { w: 120, h: 75,  name: 'Яндекс 120×75' }
+  yandex: { w: 120, h: 75,  name: 'Яндекс 120×75' },
+  pickup: { w: 100, h: 150, name: 'Самовывоз 100×150' }
 };
 
 /* esc и money уже объявлены в index.html и admin.html.
@@ -116,6 +117,7 @@ function fmtDate(d){
 function buildLabel(service, order, opts){
   opts = opts || {};
   const isCdek = service === 'cdek';
+  const isPickup = service === 'pickup';
   const c = order.customer || {};
   const track = String(order.tracking || '').trim();
   const code  = track || skuToBarcode(order.no || '');
@@ -126,6 +128,42 @@ function buildLabel(service, order, opts){
       <span class="sk">${bcode_esc(it.sku || '')}</span>
       <span class="lt">${bcode_esc(it.title || '')}${it.size ? ' · ' + bcode_esc(it.size) : ''}</span>
     </div>`).join('');
+
+  /* ── САМОВЫВОЗ: 100×150, крупно адрес магазина и номер заказа ── */
+  if (isPickup){
+    return `<div class="lbl pickup">
+      <div class="head">
+        <div class="brand">ВЯЗКА</div>
+        <div class="no">${bcode_esc(order.no || '')}</div>
+      </div>
+
+      <div class="pkcap">ВЫДАЧА В МАГАЗИНЕ</div>
+      <div class="shopbig">${bcode_esc(c.point || c.address || c.city || '—')}</div>
+      ${c.address && c.address !== c.point
+          ? `<div class="shopnote">${bcode_esc(c.address)}</div>` : ''}
+
+      <div class="bc">
+        ${code128SVG(code, { module: 2, height: 62 })}
+        <div class="codetxt">${bcode_esc(code)}</div>
+      </div>
+
+      <div class="sect">
+        <div class="cap">ПОЛУЧАТЕЛЬ</div>
+        <div class="name">${bcode_esc(c.name || '—')}</div>
+        <div class="phone">${bcode_esc(c.phone || '—')}</div>
+      </div>
+
+      <div class="sect items">
+        <div class="cap">СОСТАВ · ${items.length} ${items.length === 1 ? 'место' : 'мест'}</div>
+        ${rows || '<div class="li"><span class="lt">—</span></div>'}
+      </div>
+
+      <div class="foot">
+        <span>${fmtDate(order.at)}</span>
+        <span class="sum">${bcode_money(order.total)}</span>
+      </div>
+    </div>`;
+  }
 
   /* ── СДЭК: вертикальная 100×150, крупный блок получателя ── */
   if (isCdek){
@@ -217,6 +255,16 @@ function labelCSS(service){
     .phone { font-size: 10pt; font-weight: 700; margin-top: .5mm }
     .city { font-size: 10pt; font-weight: 800; word-break: break-word }
     .addr { font-size: 8.5pt; line-height: 1.25; margin-top: .5mm; word-break: break-word }
+
+    /* САМОВЫВОЗ */
+    .pickup .head { display:flex; justify-content:space-between; align-items:baseline;
+                    border-bottom:0.4mm solid #000; padding-bottom:1.5mm }
+    .pickup .pkcap { font-size:7.5pt; font-weight:900; letter-spacing:1.2px;
+                     text-transform:uppercase; margin-top:3mm }
+    .pickup .shopbig { font-size:14pt; font-weight:900; line-height:1.1; margin-top:1mm;
+                       word-break:break-word }
+    .pickup .shopnote { font-size:8pt; font-weight:600; margin-top:.5mm; color:#333 }
+    .pickup .items { flex:1; overflow:hidden }
 
     /* СДЭК */
     .cdek .head { display: flex; justify-content: space-between; align-items: baseline }

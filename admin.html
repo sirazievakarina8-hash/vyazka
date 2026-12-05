@@ -560,17 +560,43 @@ function openPrint(html, title){
    Формат: «Получатель: Имя · +7…» и «Куда: Город, адрес» */
 function parseCustomer(msg){
   const s = String(msg || '');
-  const out = { name:'', phone:'', city:'', address:'' };
+  const out = { name:'', phone:'', city:'', address:'', method:'', point:'', kind:'' };
 
   const mName = s.match(/Получатель:\s*(.+?)\s*·\s*(\+?[\d\s()\-]{7,})/);
   if (mName){ out.name = mName[1].trim(); out.phone = mName[2].trim(); }
 
-  const mAddr = s.match(/Куда:\s*(.+)/);
-  if (mAddr){
-    const full = mAddr[1].trim();
-    const i = full.indexOf(',');
-    if (i > 0){ out.city = full.slice(0, i).trim(); out.address = full.slice(i + 1).trim(); }
-    else out.city = full;
+  // самовывоз
+  const mPick = s.match(/Самовывоз:\s*(.+)/);
+  if (mPick){
+    out.method = 'pickup';
+    out.kind   = 'Самовывоз';
+    out.point  = mPick[1].trim();
+    out.city   = 'Санкт-Петербург';
+    out.address = out.point;
+    return out;
+  }
+
+  // доставка в ПВЗ
+  const mKind = s.match(/^(СДЭК|Яндекс):\s*(.+)$/m);
+  if (mKind){
+    out.method = mKind[1] === 'СДЭК' ? 'cdek' : 'yandex';
+    out.kind   = mKind[1];
+    out.city   = 'Санкт-Петербург';
+    out.address = mKind[2].trim();
+  }
+
+  const mCode = s.match(/Код ПВЗ:\s*(\S+)/);
+  if (mCode) out.point = mCode[1].trim();
+
+  // старый формат — на всякий случай
+  if (!out.address){
+    const mAddr = s.match(/Куда:\s*(.+)/);
+    if (mAddr){
+      const full = mAddr[1].trim();
+      const i = full.indexOf(',');
+      if (i > 0){ out.city = full.slice(0, i).trim(); out.address = full.slice(i + 1).trim(); }
+      else out.city = full;
+    }
   }
   return out;
 }
@@ -587,6 +613,8 @@ function orderFor(user){
     at: user.at || Date.now(),
     total: user.total || items.reduce((s, i) => s + (i.price || 0), 0),
     customer: c,
+    method: c.method || '',
+    kind: c.kind || '',
     items: items.map(i => ({ sku:i.sku, title:i.title, size:i.size, price:i.price })),
     tracking: ''
   };
@@ -603,15 +631,14 @@ function printOrderLabel(orderId, service){
   const miss = [];
   if (!ord.customer.name)    miss.push('имя');
   if (!ord.customer.phone)   miss.push('телефон');
-  if (!ord.customer.city)    miss.push('город');
-  if (!ord.customer.address) miss.push('адрес');
+  if (service !== 'pickup' && !ord.customer.address) miss.push('адрес доставки');
   if (miss.length){
     toast('Нет данных: ' + miss.join(', '), true);
     return;
   }
 
-  const page = labelPage(service, ord);
-  openPrint(page, (service === 'cdek' ? 'СДЭК' : 'Яндекс') + ' 100×150');
+  const names = { pickup:'Самовывоз', cdek:'СДЭК', yandex:'Яндекс' };
+  openPrint(labelPage(service, ord), names[service] || service);
 }
 
 /* ═══════════════ СКАНЕР ШТРИБХКОДОВ ═══════════════ */
@@ -870,9 +897,11 @@ function renderFeed(){
           ${stat}
           ${!done && cnt ? `<button class="ordbtn" onclick="applyOrderById('${o.id}')">Убрать в архив</button>` : ''}
           ${cnt ? `<div class="lblrow">
+            <button class="lblbtn" onclick="printOrderLabel('${o.id}','pickup')">⌗ Самовывоз</button>
             <button class="lblbtn" onclick="printOrderLabel('${o.id}','cdek')">⌗ СДЭК</button>
-            <button class="lblbtn" onclick="printOrderLabel('${o.id}','yandex')">⌗ Яндекс</button>
-          </div>` : ''}
+          </div>
+          <button class="lblbtn" style="width:100%;margin-top:5px"
+            onclick="printOrderLabel('${o.id}','yandex')">⌗ Яндекс ПВЗ</button>` : ''}
         </div>
         <button class="ox" onclick="dropOrder('${o.id}')">✕</button>
       </div>`;

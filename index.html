@@ -138,7 +138,8 @@
   .tbox{max-width:340px;width:100%;text-align:center}
   .tt{font-size:23px;font-weight:800;margin:12px 0 14px}
   .ts{font-size:14px;color:var(--muted);line-height:1.6}
-  .tsum{font-size:26px;font-weight:800;margin:16px 0 14px}
+  .tsum{font-size:26px;font-weight:800;margin:16px 0 6px}
+  .tdel{font-size:12.5px;color:var(--muted);line-height:1.45;margin-bottom:14px}
   .tnote{font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:22px}
   .tbtn{width:100%;height:48px;border:none;border-radius:12px;background:#0f0f0f;
     color:#fff;font-size:16px;font-weight:600;font-family:inherit}
@@ -164,6 +165,38 @@
   .trow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
   .trow .l{font-size:15px;color:#0f0f0f}
   .trow .v{font-size:19px;font-weight:800}
+  .dmeth{display:flex;gap:7px;margin-bottom:12px}
+  .dm{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 4px;
+    border:1px solid var(--line);border-radius:12px;background:#fff;font-family:inherit;
+    color:var(--muted);cursor:pointer;-webkit-appearance:none;touch-action:manipulation}
+  .dm.on{background:#0f0f0f;border-color:#0f0f0f;color:#fff}
+  .dmi{font-size:17px;line-height:1.2}
+  .dmt{font-size:12.5px;font-weight:700;margin-top:2px}
+  .dms{font-size:9.5px;opacity:.65;font-weight:600;margin-top:1px}
+  .shoph{display:flex;align-items:center;gap:10px;padding:13px 14px;border:1.5px solid var(--line);
+    border-radius:12px;margin-bottom:8px;background:#fff;cursor:pointer;touch-action:manipulation}
+  .shoph.on{border-color:#0a7d3f;background:#f1faf4}
+  .shc{flex:1;min-width:0}
+  .shc b{display:block;font-size:14px;font-weight:700;line-height:1.25}
+  .shc span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .shx{width:22px;height:22px;border-radius:50%;background:#ececec;color:transparent;
+    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:0 0 auto}
+  .shoph.on .shx{background:#0a7d3f;color:#fff}
+  .hint{font-size:11.5px;color:var(--muted);line-height:1.45;margin:2px 0 10px}
+  .pvzlist{max-height:270px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;
+    margin-bottom:8px;-webkit-overflow-scrolling:touch}
+  .pvz{display:flex;gap:9px;padding:11px 13px;border-bottom:1px solid var(--line);
+    cursor:pointer;touch-action:manipulation;align-items:flex-start}
+  .pvz:last-child{border-bottom:none}
+  .pvz.on{background:#f1faf4}
+  .pvz .pi{flex:1;min-width:0}
+  .pvz .pa{font-size:13px;font-weight:600;line-height:1.3}
+  .pvz .pm{font-size:10.5px;color:var(--muted);margin-top:2px}
+  .pvz .px{width:18px;height:18px;border-radius:50%;background:#ececec;color:transparent;
+    display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;
+    flex:0 0 auto;margin-top:2px}
+  .pvz.on .px{background:#0a7d3f;color:#fff}
+  .pvzem{font-size:12.5px;color:var(--muted);text-align:center;padding:18px}
   .fld{width:100%;height:46px;border:1px solid var(--line);border-radius:11px;padding:0 14px;
     font-size:15px;font-family:inherit;margin-bottom:8px;background:#fff;color:var(--text)}
   .fld:focus{outline:none;border-color:#0f0f0f}
@@ -285,19 +318,41 @@
   <!-- данные для отправки: без них не напечатать этикетку СДЭК/Яндекса -->
   <div id="shipBox" style="display:none;margin-top:22px">
     <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;
-      color:var(--muted);margin-bottom:10px">Куда отправить</div>
-    <input class="fld" id="fName"  placeholder="Имя и фамилия" autocomplete="name"  oninput="saveShip()">
+      color:var(--muted);margin-bottom:10px">Как получить</div>
+    <div class="dmeth">
+      <button class="dm on" id="dmPickup" onclick="pickMethod('pickup')">
+        <span class="dmi">🏬</span><span class="dmt">Самовывоз</span><span class="dms">бесплатно</span>
+      </button>
+      <button class="dm" id="dmYa" onclick="pickMethod('yandex')">
+        <span class="dmi">📦</span><span class="dmt">Яндекс</span><span class="dms">ПВЗ</span>
+      </button>
+      <button class="dm" id="dmCdek" onclick="pickMethod('cdek')">
+        <span class="dmi">🚚</span><span class="dmt">СДЭК</span><span class="dms">ПВЗ</span>
+      </button>
+    </div>
+
+    <div id="pickupBox">
+      <div class="shoph" data-shop="mayak" onclick="pickShop('mayak')">
+        <div class="shc"><b>Маяковского, 22-24</b><span>цокольный этаж · 12:00–22:00</span></div>
+        <div class="shx" id="chkMayak">✓</div>
+      </div>
+      <div class="shoph" data-shop="apraksin" onclick="pickShop('apraksin')">
+        <div class="shc"><b>Апраксин переулок, 1</b><span>метро Сенная площадь · 12:00–22:00</span></div>
+        <div class="shx" id="chkApraksin">✓</div>
+      </div>
+      <div class="hint">Напишем, когда можно забрать — обычно в тот же день.</div>
+    </div>
+
+    <div id="pvzBox" style="display:none">
+      <input class="fld" id="pvzSearch" placeholder="Поиск: улица, метро, район…"
+        autocomplete="off" oninput="pvzFilter()">
+      <div class="pvzlist" id="pvzList"></div>
+      <div class="hint" id="pvzHint">Выбери пункт выдачи</div>
+    </div>
+
+    <input class="fld" id="fName"  placeholder="Имя и фамилия" autocomplete="name" oninput="saveShip()">
     <input class="fld" id="fPhone" placeholder="Телефон" type="tel" autocomplete="tel"
       inputmode="tel" oninput="saveShip()">
-    <input class="fld" id="fCity"  placeholder="Город" autocomplete="address-level2" oninput="saveShip()">
-    <input class="fld" id="fAddr"  placeholder="Улица, дом, квартира" autocomplete="street-address" oninput="saveShip()">
-    <div style="display:flex;gap:8px;margin-top:6px">
-      <button class="svc on" id="svcCdek" onclick="pickSvc('cdek')">СДЭК</button>
-      <button class="svc"    id="svcYa"   onclick="pickSvc('yandex')">Яндекс</button>
-    </div>
-    <div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45">
-      Нужно для печати этикетки. Продавец увидит только эти данные.
-    </div>
   </div>
 </div>
 
@@ -423,11 +478,40 @@ function archiveList(){
 const $ = s => document.querySelector(s);
 const money = v => v.toLocaleString('ru-RU') + ' ₽';
 
-  /* ── данные получателя ── */
-/* Без них нельзя напечатать этикетку СДЭК или Яндекса.
-   Лежат в localStorage, чтобы не вводить заново. */
+  /* ── доставка: самовывоз или ПВЗ ── */
+
 const SHIP_KEY = 'vyazka_ship';
-let SHIP = { name:'', phone:'', city:'', address:'', service:'cdek' };
+
+/* Два реальных магазина — проверены по Яндекс.Картам */
+const SHOPS = {
+  mayak:    { name:'Маяковского, 22-24',
+              addr:'Санкт-Петербург, ул. Маяковского, 22-24, помещение 22Н',
+              note:'цокольный этаж', hours:'12:00-22:00' },
+  apraksin: { name:'Апраксин переулок, 1',
+              addr:'Санкт-Петербург, Апраксин переулок, 1',
+              note:'метро Сенная площадь', hours:'12:00-22:00' }
+};
+
+let SHIP = { method:'pickup', shop:'mayak', pvz:null, name:'', phone:'' };
+
+let PVZ = { yandex: [], cdek: [] };
+let PVZ_LOADED = false;
+
+async function loadPvz(){
+  if (PVZ_LOADED) return;
+  const grab = async f => {
+    try{
+      const r = await fetch('data/' + f);
+      if (!r.ok) return [];
+      return await r.json();
+    }catch(e){ return []; }
+  };
+  const y = await grab('pvz_yandex.json');
+  const c = await grab('pvz_cdek.json');
+  PVZ.yandex = y || [];
+  PVZ.cdek   = c || [];
+  PVZ_LOADED = true;
+}
 
 function loadShip(){
   try{
@@ -436,38 +520,150 @@ function loadShip(){
   }catch(e){}
   const set = (id, v) => { const el = $(id); if (el) el.value = v || ''; };
   set('#fName', SHIP.name); set('#fPhone', SHIP.phone);
-  set('#fCity', SHIP.city); set('#fAddr', SHIP.address);
-  paintSvc();
+  paintMethod();
 }
 
 function saveShip(){
-  SHIP.name    = ($('#fName')  || {}).value || '';
-  SHIP.phone   = ($('#fPhone') || {}).value || '';
-  SHIP.city    = ($('#fCity')  || {}).value || '';
-  SHIP.address = ($('#fAddr')  || {}).value || '';
+  SHIP.name  = (($('#fName')  || {}).value || '');
+  SHIP.phone = (($('#fPhone') || {}).value || '');
   try{ localStorage.setItem(SHIP_KEY, JSON.stringify(SHIP)); }catch(e){}
 }
 
-function pickSvc(s){
-  SHIP.service = s;
-  saveShip(); paintSvc();
+function pickMethod(m){
+  SHIP.method = m;
+  SHIP.pvz = null;
+  const s = $('#pvzSearch'); if (s) s.value = '';
+  saveShip(); paintMethod();
 }
 
-function paintSvc(){
-  const a = $('#svcCdek'), b = $('#svcYa');
-  if (!a || !b) return;
-  a.classList.toggle('on', SHIP.service !== 'yandex');
-  b.classList.toggle('on', SHIP.service === 'yandex');
+function pickShop(s){
+  SHIP.shop = s;
+  saveShip(); paintMethod();
 }
 
-/* Проверка перед оформлением: имя, телефон, город, адрес */
+function pickPvz(id){
+  const list = PVZ[SHIP.method] || [];
+  // у СДЭК ключ code, у Яндекса id — сверяем оба
+  SHIP.pvz = list.find(p => String(p.code || '') === String(id) ||
+                            String(p.id   || '') === String(id)) || null;
+  if (!SHIP.pvz) console.warn('ПВЗ не найден:', id);
+  saveShip(); paintMethod();
+}
+
+function paintMethod(){
+  const pickup = SHIP.method === 'pickup';
+  const a = $('#dmPickup'), b = $('#dmYa'), c = $('#dmCdek');
+  if (a) a.classList.toggle('on', pickup);
+  if (b) b.classList.toggle('on', SHIP.method === 'yandex');
+  if (c) c.classList.toggle('on', SHIP.method === 'cdek');
+
+  const pb = $('#pickupBox'); if (pb) pb.style.display = pickup ? 'block' : 'none';
+  const vb = $('#pvzBox');    if (vb) vb.style.display = pickup ? 'none'  : 'block';
+
+  if (pickup){
+    document.querySelectorAll('#pickupBox .shoph').forEach(el => {
+      const on = el.getAttribute('data-shop') === SHIP.shop;
+      el.classList.toggle('on', on);
+      const x = el.querySelector('.shx');
+      if (x) x.textContent = on ? '\u2713' : '';
+    });
+  } else {
+    renderPvz();
+  }
+}
+
+function renderPvz(){
+  const box = $('#pvzList'); if (!box) return;
+
+  if (!PVZ_LOADED){
+    box.innerHTML = '<div class="pvzem">Загружаю пункты выдачи\u2026</div>';
+    loadPvz().then(renderPvz);
+    return;
+  }
+
+  const all = PVZ[SHIP.method] || [];
+  if (!all.length){
+    box.innerHTML = '<div class="pvzem">Список недоступен.<br>Напиши нам \u2014 подберём пункт вручную.</div>';
+    return;
+  }
+
+  const raw = ((($('#pvzSearch') || {}).value) || '').toLowerCase().trim();
+  // «Невский» и «невский» — одно и то же; лишние пробелы не мешают
+  const q = raw.replace(/\s+/g, ' ');
+  const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ');
+  const list = q ? all.filter(p =>
+      norm(p.addr).indexOf(q) > -1 ||
+      norm(p.name).indexOf(q) > -1 ||
+      norm(p.work).indexOf(q) > -1) : all;
+
+  if (!list.length){
+    box.innerHTML = '<div class="pvzem">Ничего не нашлось.<br>Попробуй улицу или метро.</div>';
+    return;
+  }
+
+  const shown = list.slice(0, 60);
+  box.innerHTML = shown.map(p => {
+    const id = p.code || p.id;
+    const on = SHIP.pvz && (String(SHIP.pvz.code || '') === String(id) ||
+                            String(SHIP.pvz.id   || '') === String(id));
+    const extra = [p.work, p.name].filter(Boolean).join(' \u00b7 ');
+    return '<div class="pvz' + (on ? ' on' : '') + '" onclick="pickPvz(\'' + id + '\')">' +
+      '<div class="pi"><div class="pa">' + esc(p.addr || '') + '</div>' +
+      (extra ? '<div class="pm">' + esc(String(extra).slice(0, 58)) + '</div>' : '') +
+      '</div><div class="px">\u2713</div></div>';
+  }).join('');
+
+  const hint = $('#pvzHint');
+  if (hint){
+    hint.textContent = q
+      ? ('Нашлось ' + list.length + (list.length > 60 ? ', первые 60' : ''))
+      : (all.length + ' пунктов \u00b7 листай или ищи');
+  }
+}
+
+function pvzFilter(){ renderPvz(); }
+
 function shipReady(){
-  return !!(SHIP.name.trim() && SHIP.phone.trim() &&
-            SHIP.city.trim() && SHIP.address.trim());
+  if (!SHIP.name.trim() || !SHIP.phone.trim()) return false;
+  if (SHIP.method === 'pickup') return !!SHOPS[SHIP.shop];
+  return !!SHIP.pvz;
 }
 
+function shipMissing(){
+  const m = [];
+  if (!SHIP.name.trim())  m.push('имя');
+  if (!SHIP.phone.trim()) m.push('телефон');
+  if (SHIP.method === 'pickup'){
+    if (!SHOPS[SHIP.shop]) m.push('магазин');
+  } else if (!SHIP.pvz){
+    m.push('пункт выдачи');
+  }
+  return m;
+}
 
-/* ── загрузка каталога ── */
+function shipData(){
+  const d = {
+    method: SHIP.method,
+    service: SHIP.method,
+    name: SHIP.name.trim(),
+    phone: SHIP.phone.trim(),
+    city: 'Санкт-Петербург'
+  };
+  if (SHIP.method === 'pickup'){
+    const s = SHOPS[SHIP.shop] || SHOPS.mayak;
+    d.address = s.addr;
+    d.point   = s.name;
+    d.kind    = 'Самовывоз';
+  } else {
+    const p = SHIP.pvz || {};
+    d.address = p.addr || '';
+    d.point   = p.code || p.id || '';
+    d.kind    = SHIP.method === 'cdek' ? 'СДЭК' : 'Яндекс';
+    d.pvzName = p.name || '';
+  }
+  return d;
+}
+
 async function loadCatalog(){
   loadMine();
   loadShip();
@@ -903,9 +1099,18 @@ async function notifySeller(order){
   const lines = order.items.map(it =>
     `• ${it.sku || ''} ${it.title}${it.size ? ' (' + it.size + ')' : ''} — ${money(it.price)}`);
   const c = order.customer || {};
+  const d = order.delivery || {};
   const ship = [];
   if (c.name || c.phone) ship.push('Получатель: ' + (c.name || '—') + ' · ' + (c.phone || '—'));
-  if (c.city || c.address) ship.push('Куда: ' + [c.city, c.address].filter(Boolean).join(', '));
+
+  if (d.method === 'pickup'){
+    ship.push('Самовывоз: ' + (d.point || '—'));
+  } else if (d.kind){
+    ship.push(d.kind + ': ' + (d.address || '—'));
+    if (d.point) ship.push('Код ПВЗ: ' + d.point);
+  } else if (c.city || c.address){
+    ship.push('Куда: ' + [c.city, c.address].filter(Boolean).join(', '));
+  }
   const msg = lines.join('\n')
     + (ship.length ? '\n\n' + ship.join('\n') : '')
     + '\n\nИтого: ' + money(order.total);
@@ -936,27 +1141,27 @@ function checkout(){
   });
   if (!items.length) return;
 
-  // без адреса не будет этикетки — просим заполнить
+  // без контактов и способа получения продавец не поймёт, куда ехать
   saveShip();
   if (!shipReady()){
-    const miss = [];
-    if (!SHIP.name.trim())    miss.push('имя');
-    if (!SHIP.phone.trim())   miss.push('телефон');
-    if (!SHIP.city.trim())    miss.push('город');
-    if (!SHIP.address.trim()) miss.push('адрес');
-    alert('Заполни, пожалуйста: ' + miss.join(', ') + '.\n\nЭто нужно для отправки — без этого продавец не сможет оформить посылку.');
-    const first = $('#fName') && !SHIP.name.trim() ? $('#fName')
-                : $('#fPhone') && !SHIP.phone.trim() ? $('#fPhone')
-                : $('#fCity') && !SHIP.city.trim() ? $('#fCity') : $('#fAddr');
-    if (first) first.focus();
+    const miss = shipMissing();
+    alert('Уточни, пожалуйста: ' + miss.join(', ') + '.\n\nБез этого не получится передать заказ продавцу.');
+    const first = !SHIP.name.trim()  ? $('#fName')
+                : !SHIP.phone.trim() ? $('#fPhone')
+                : window.scrollTo(0, 0);
+    if (first && first.focus) first.focus();
     return;
   }
 
+  const ship = shipData();
   const payload = {
     action:'order', total: cartSum(), items,
-    customer: { name: SHIP.name.trim(), phone: SHIP.phone.trim(),
-                city: SHIP.city.trim(), address: SHIP.address.trim() },
-    service: SHIP.service || 'cdek'
+    customer: {
+      name: ship.name, phone: ship.phone,
+      city: ship.city, address: ship.address
+    },
+    delivery: ship,
+    service: ship.service
   };
   const json = JSON.stringify(payload);
 
@@ -1019,6 +1224,12 @@ function showThanks(order, status){
         ).join('<br>')}
       </div>
       <div class="tsum">${money(order.total)}</div>
+      <div class="tdel">${esc((function(){
+        const d = order.delivery || {};
+        if (d.method === 'pickup') return 'Заберёшь в магазине: ' + (d.point || '');
+        if (d.kind) return d.kind + ', пункт выдачи: ' + (d.address || '');
+        return '';
+      })())}</div>
       <div class="tnote">
         ${(status && (status.pushOk || status.tgOk))
           ? 'Продавец получил уведомление и свяжется с тобой.<br>Вещи отложены — их больше не купит кто-то другой.'
