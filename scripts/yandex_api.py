@@ -25,6 +25,10 @@ import urllib.request
 PROD = "https://b2b-authproxy.taxi.yandex.net/api/b2b/platform"
 TEST = "https://b2b.taxi.tst.yandex.net/api/b2b/platform"
 
+# Точка, откуда сдаём посылки: СПб, 1-я Советская ул., 6 (пункт приёма Яндекса).
+# Это не секрет — обычный идентификатор точки из кабинета. Секрет только токен.
+PLATFORM_DEFAULT = "a543853a-04a7-40df-833e-b6e9bed96089"
+
 
 def base_url():
     return TEST if os.environ.get("YANDEX_TEST", "").strip() in ("1", "true", "yes") else PROD
@@ -36,9 +40,8 @@ def config():
     if not token:
         raise RuntimeError("нет YANDEX_TOKEN — добавьте секрет YANDEX_TOKEN в настройки репозитория")
 
-    platform = (os.environ.get("YANDEX_PLATFORM_ID") or "").strip()
-    if not platform:
-        raise RuntimeError("нет YANDEX_PLATFORM_ID — код точки Яндекса, откуда везём (UUID из кабинета)")
+    # точку можно переопределить секретом, но по умолчанию берём нашу точку приёма
+    platform = (os.environ.get("YANDEX_PLATFORM_ID") or "").strip() or PLATFORM_DEFAULT
 
     merchant = (os.environ.get("YANDEX_MERCHANT_ID") or "").strip() or None
     return token, platform, merchant
@@ -226,6 +229,11 @@ def build_request(task, pkg, platform_id, merchant_id=None):
         point = (d.get("point") or "").strip()
         if not point:
             raise RuntimeError("не выбран пункт выдачи Яндекса")
+
+        # Яндекс принимает только полный id из pickup-points/list (32 символа).
+        # Обрезанный код он не находит: «Not found station by station_id».
+        if len(point) < 20:
+            raise RuntimeError(f"код пункта «{point}» неполный — нужен id из API, а не первые символы")
         destination = {
             "type": "platform_station",
             "platform_station": {"platform_id": point},

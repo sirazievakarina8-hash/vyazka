@@ -1154,12 +1154,17 @@ function cdekPrice(code, billedKg, mode){
   return null;
 }
 
-/* Цена Яндекса по названию города */
-function yandexPrice(cityName){
+/* Цена Яндекса по названию города.
+   p — до пункта выдачи, c — до двери. Курьер дороже, поэтому разные поля:
+   раньше на оба способа уходила одна цена пункта, и на двери мы теряли ~50%. */
+function yandexPrice(cityName, door){
   if (!YA_RATES) return null;
   const r = YA_RATES[cityName];
-  if (!r || !r.p) return null;
-  return { price: r.p, days: r.d ? [r.d, r.d] : null };
+  if (!r) return null;
+
+  const price = (door && r.c) ? r.c : r.p;
+  if (!price) return null;
+  return { price, days: r.d ? [r.d, r.d] : null };
 }
 
 /* Цена доставки по выбранной службе и способу */
@@ -1178,11 +1183,16 @@ function shipCost(method){
   }
 
   if (method === 'yandex'){
-    const r = yandexPrice(SHIP.city);
+    const door = SHIP.type === 'door';
+    const r = yandexPrice(SHIP.city, door);
     if (!r) return { over: p.billed > RATE_MAX, kg: p.billed, noCity: p.billed <= RATE_MAX };
-    // базовая цена — за 2 кг; тяжелее считаем пропорционально, легче не дешевле
-    const base = Math.max(2, p.billed);
-    const price = Math.round(r.price * base / 2 / 10) * 10;
+
+    /* Тариф Яндекса плоский до 3 кг — за это и платим базовую цену.
+       Свыше 3 кг каждый начатый килограмм добавляет ~10%: по API 5 кг
+       это +10%, 8 кг +40%. Раньше здесь было умножение на вес,
+       и посылка 4 кг стоила бы вдвое дороже реальной. */
+    const extra = Math.max(0, Math.ceil(p.billed - 3));
+    const price = Math.round(r.price * (1 + 0.10 * extra) / 10) * 10;
     return { price, kg: p.billed, days: r.days };
   }
 
